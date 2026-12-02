@@ -232,7 +232,8 @@ async function loadApi(quiet){
   if(!token)return;const from=addD(cur,-7),to=addD(cur,7);
   try{const j=await call('load',{from,to});
     for(let d=from;d<=to;d=addD(d,1))days[d]=blank();
-    for(const h of j.data.hoadon){D(h.ngay).hoadon.push(h)}
+    const rs={};for(let d=from;d<=to;d=addD(d,1))rs[d]=1;
+    for(const h of j.data.hoadon){if(!rs[h.ngay]){days[h.ngay]={hoadon:[],bth:(days[h.ngay]&&days[h.ngay].bth)||[]};rs[h.ngay]=1}if(!D(h.ngay).hoadon.some(x=>key(x.so)===key(h.so)))D(h.ngay).hoadon.push(h)}
     for(const d in j.data.bth)D(d).bth=j.data.bth[d];
     if(j.data.bg){for(const t in j.data.bg){BG[t]=j.data.bg[t].length?j.data.bg[t]:undefined;BGL[t]=2}bgThangs=j.data.bgThangs||bgThangs}
     cat=j.data.danhmuc.sort((a,b)=>String(a.ten).localeCompare(String(b.ten)));fillDL();
@@ -475,9 +476,10 @@ $('#s-bg').addEventListener('change',async e=>{
 });
 
 // ---------- invoice editor ----------
-let ed=null,edI=-1;
+let ed=null,edI=-1,edK='';
+const edIdx=()=>edK?D(cur).hoadon.findIndex(x=>key(x.so)===edK):-1;
 function openEd(i){
-  edI=i;ed=i>=0?JSON.parse(JSON.stringify(D(cur).hoadon[i])):{so:'',ngay:cur,gio:'',nhom:'',dungNgay:cur,tongHD:0,items:[]};
+  edI=i;edK=i>=0?key(D(cur).hoadon[i].so):'';ed=i>=0?JSON.parse(JSON.stringify(D(cur).hoadon[i])):{so:'',ngay:cur,gio:'',nhom:'',dungNgay:cur,tongHD:0,items:[]};
   if(!ed.items.length)ed.items.push({ma:'',ten:'',dvt:'',sl:0,dg:0,thue:5,tt:0});
   drawEd();$('#dlg').showModal();edCheck();
 }
@@ -596,11 +598,11 @@ document.addEventListener('click',ev=>{
   if(a==='new')openEd(-1);
   if(a==='addrow'){readHead();ed.items.push({ma:'',ten:'',dvt:'',sl:0,dg:0,thue:5,tt:0});drawEd();edCheck();const ins=$('#dlg').querySelectorAll('tr[data-r] input[data-f=ma]');ins[ins.length-1].focus()}
   if(a==='saveinv'){readHead();if(!key(ed.so)){toast('Cần nhập số hóa đơn');return}
-    ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);const H=D(cur).hoadon,dup=H.findIndex((x,j)=>j!==edI&&key(x.so)===key(ed.so));
+    ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);edI=edIdx();const H=D(cur).hoadon,dup=H.findIndex((x,j)=>j!==edI&&key(x.so)!==edK&&key(x.so)===key(ed.so));
     if(dup>=0){toast('Số hóa đơn này đã có trong ngày');return}
-    const old=edI>=0?H[edI]:null;if(edI>=0)H[edI]=ed;else H.push(ed);if(old&&API&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);const [nn,uu]=learn(ed.items);$('#dlg').close();render();const gl=giaLech(ed)||[];toast('Đã lưu hóa đơn '+pad(ed.so)+(gl.length?' · ⚠ '+gl.length+' món khác bảng giá':'')+(nn?' · thêm '+nn+' món vào danh mục':'')+(uu?' · cập nhật giá '+uu+' món':''))}
+    const old=edI>=0?H[edI]:null;if(edI>=0)H[edI]=ed;else H.push(ed);for(let j=H.length-1;j>=0;j--)if(H[j]!==ed&&(key(H[j].so)===key(ed.so)||(edK&&key(H[j].so)===edK)))H.splice(j,1);if(old&&API&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);const [nn,uu]=learn(ed.items);$('#dlg').close();render();const gl=giaLech(ed)||[];toast('Đã lưu hóa đơn '+pad(ed.so)+(gl.length?' · ⚠ '+gl.length+' món khác bảng giá':'')+(nn?' · thêm '+nn+' món vào danh mục':'')+(uu?' · cập nhật giá '+uu+' món':''))}
   if(a==='dmadd'){cat.unshift({ma:'',ten:'',dvt:'',dg:0,thue:5});dmQ='';if($('#dmQ'))$('#dmQ').value='';dmRows();$('#dmBody [data-k=ma]').focus()}
-  if(a==='delinv'){if(t.dataset.sure){const rm=D(cur).hoadon.splice(edI,1)[0];persistDel(rm);$('#dlg').close();render();toast('Đã xóa hóa đơn')}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
+  if(a==='delinv'){if(t.dataset.sure){edI=edIdx();const rm=edI>=0?D(cur).hoadon.splice(edI,1)[0]:ed;persistDel(rm);$('#dlg').close();render();toast('Đã xóa hóa đơn')}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='paste')textDlg('Dán hóa đơn từ PDF','Mở file PDF hóa đơn, bấm Ctrl+A rồi Ctrl+C, dán vào ô dưới. Dán được nhiều hóa đơn cùng lúc; hóa đơn đã có sẽ được thay bằng bản mới.',txt=>{
     const L=parsePDFText(txt);if(!L.length){toast('Không đọc được hóa đơn nào');return}
     const byDay={};for(const h of L){const d=h.ngay||cur,H=D(d).hoadon,i=H.findIndex(x=>key(x.so)===key(h.so));

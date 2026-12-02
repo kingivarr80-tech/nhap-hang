@@ -470,7 +470,7 @@ $('#s-bg').addEventListener('change',async e=>{
   if(e.target.id!=='bgx')return;const f=e.target.files[0];if(!f)return;
   try{const r=bgFromSheets(await readXlsx(await f.arrayBuffer()),f.name);if(!r)throw 0;const t=r.thang||bgSel||thang(cur);
     BG[t]=r.list;BGL[t]=2;if(!bgThangs.includes(t))bgThangs.push(t);bgSel=t;delete LG[t];rBG();toast('Đang lưu bảng giá tháng '+tLabel(t)+' ('+r.list.length+' món)…');await persistBG(t);toast('Đã nạp bảng giá tháng '+tLabel(t)+': '+r.list.length+' món');delete LG[t];render()}
-  catch(err){toast('Không đọc được file báo giá này')}
+  catch(err){console.error(err);toast('Không đọc được file báo giá: '+(err&&err.message?err.message:'không thấy cột Mã hàng và cột Giá'))}
   e.target.value='';
 });
 
@@ -543,6 +543,7 @@ function parseBTHText(txt){
     out.push({so:pad(c[i]),tien,note});}
   return out;
 }
+async function inflateRaw(d){try{return await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}catch(e){if(!window.pako)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js';s.onload=ok;s.onerror=()=>no(new Error('trình duyệt không giải nén được file'));document.head.appendChild(s)});return new TextDecoder().decode(pako.inflateRaw(d))}}
 // minimal xlsx reader (zip + deflate-raw)
 async function readXlsx(buf){
   const u=new Uint8Array(buf),dv=new DataView(buf),files={};
@@ -552,7 +553,7 @@ async function readXlsx(buf){
     const name=new TextDecoder().decode(u.subarray(p+46,p+46+fl));p+=46+fl+xl+cl;
     if(!/^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/.test(name))continue;
     const lo=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true),data=u.subarray(lo,lo+cs);
-    files[name]=meth===0?new TextDecoder().decode(data):await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}
+    files[name]=meth===0?new TextDecoder().decode(data):await inflateRaw(data);}
   const P=s=>new DOMParser().parseFromString(s,'application/xml');
   const ss=files['xl/sharedStrings.xml']?[...P(files['xl/sharedStrings.xml']).getElementsByTagName('si')].map(x=>x.textContent):[];
   const sheets=Object.keys(files).filter(k=>/sheet\d+\.xml$/.test(k)).sort((a,b)=>parseInt(a.match(/(\d+)\.xml/)[1])-parseInt(b.match(/(\d+)\.xml/)[1])).map(k=>{const rows=[];for(const r of P(files[k]).getElementsByTagName('row')){const row=[];
@@ -622,7 +623,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',async ev=>{
   if(ev.target.id!=='xls')return;const f=ev.target.files[0];if(!f)return;
-  try{const {out,date}=bthFromRows((await readXlsx(await f.arrayBuffer()))[0]);if(!out.length)throw 0;setBTH(out,date||cur)}catch(e){toast('Không đọc được file Excel này, thử "Dán từ Excel"')}
+  try{const sh=await readXlsx(await f.arrayBuffer());const {out,date}=bthFromRows(sh[0]);if(out.length){setBTH(out,date||cur)}else{const r=bgFromSheets(sh,f.name);if(!r)throw 0;const t=r.thang||thang(cur);BG[t]=r.list;BGL[t]=2;if(!bgThangs.includes(t))bgThangs.push(t);bgSel=t;delete LG[t];toast('Đây là file báo giá, đang nạp vào Bảng giá tháng '+tLabel(t)+'…');await persistBG(t);document.querySelector('#tabs [data-t=bg]').click();toast('Đã nạp bảng giá tháng '+tLabel(t)+': '+r.list.length+' món')}}catch(e){toast('Không đọc được file Excel này'+(e&&e.message?': '+e.message:', thử "Dán từ Excel"'))}
   ev.target.value='';
 });
 $('#day').addEventListener('change',e=>{if(e.target.value){cur=e.target.value;subscribe()}});

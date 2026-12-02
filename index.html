@@ -183,8 +183,14 @@ let cat=[],catW=0,catP=0,dmQ='';
 let BG={},BGL={},bgThangs=[],bgSel='',bgQ='',LG={};
 const thang=d=>String(d||'').slice(0,7);
 const tLabel=t=>t?t.slice(5,7)+'/'+t.slice(0,4):'';
-function bgMap(t){const L=BG[t];if(!L)return null;if(!L._m){const m={};for(const x of L)m[x.ma]=x;Object.defineProperty(L,'_m',{value:m})}return L._m}
-function giaLech(h){const m=bgMap(thang(h.ngay||cur));if(!m)return null;return (h.items||[]).filter(i=>m[i.ma]&&Math.abs((+i.dg||0)-m[i.ma].dg)>0.5).map(i=>({...i,dgBao:m[i.ma].dg}))}
+const BGW=new WeakMap();
+function bgMap(t){const L=BG[t];if(!L)return null;let m=BGW.get(L);if(!m){m={};for(const x of L)if(x.ma&&!x._new){if(!m[x.ma])m[x.ma]={...x,all:[]};m[x.ma].all.push(+x.dg||0)}BGW.set(L,m)}return m}
+const offBG=(b,dg)=>!!b&&!b.all.some(p=>Math.abs((+dg||0)-p)<=0.5);
+async function saveBGItem(t,x,old){BGW.delete(BG[t]);delete LG[t];const it={ma:x.ma,ten:x.ten,dvt:x.dvt,dg:x.dg,thue:x.thue,dienGiai:x.dienGiai,dgTruoc:x.dgTruoc==null?null:x.dgTruoc};
+  if(API){try{await call('putBGItem',{thang:t,item:it,old});delete x._new;toast('Đã lưu giá: '+(x.dienGiai||x.ten||x.ma))}catch(e){}}else{delete x._new;await persistBG(t);toast('Đã lưu giá: '+(x.dienGiai||x.ten||x.ma))}
+  lgRender(t)}
+async function delBGItem(t,old){BGW.delete(BG[t]);delete LG[t];if(API){try{if(old)await call('delBGItem',{thang:t,old});toast('Đã xóa món khỏi bảng giá')}catch(e){}}else{await persistBG(t);toast('Đã xóa món khỏi bảng giá')}lgRender(t)}
+function giaLech(h){const m=bgMap(thang(h.ngay||cur));if(!m)return null;return (h.items||[]).filter(i=>m[i.ma]&&offBG(m[i.ma],i.dg)).map(i=>({...i,dgBao:m[i.ma].dg}))}
 async function ensureBG(t){if(!t||BGL[t])return;BGL[t]=1;let L=[];
   try{if(API){L=(await call('bg',{thang:t})).list||[]}else if(db){const s=await db.doc('banggia/'+t).get();L=s.exists?(s.data().items||[]):[]}else{L=JSON.parse(localStorage.getItem('nhaphang-bg-'+t)||'[]')}}catch(e){}
   BGL[t]=2;BG[t]=L.length?L:undefined;if(L.length&&!bgThangs.includes(t))bgThangs.push(t);render()}
@@ -453,19 +459,28 @@ function rBG(){
   <div class="bar"><select class="in" id="bgM" style="max-width:170px">${opts.map(o=>`<option value="${o}" ${o===t?'selected':''}>Tháng ${tLabel(o)}</option>`).join('')}</select><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">Nạp file báo giá<input type="file" id="bgx" accept=".xlsx" hidden></label><span class="sp"></span><span class="note">${L&&L.length?L.length+' món':''}</span></div>`;
   if(!L){$('#s-bg').innerHTML=h+(BGL[t]===1?'<div class="empty">Đang tải…</div>':`<div class="empty">Chưa có bảng giá tháng ${tLabel(t)}. Bấm "Nạp file báo giá" để chọn file Excel.</div>`);return}
   h+=`<h2>Món đã nhập khác bảng giá · tháng ${tLabel(t)}</h2><div id="lgBox"></div>`;
-  h+=`<h2>Bảng giá tháng ${tLabel(t)}</h2><div class="bar"><input class="in" id="bgQ" placeholder="Tìm mã, tên hàng hoặc tên gọi…" style="max-width:340px" value="${esc(bgQ)}"><span class="sp"></span><span class="note" id="bgN"></span></div><div class="scroll"><table class="stack"><thead><tr><th>Mã</th><th>Tên gọi</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Giá tháng trước</th><th class="n">Giá chưa VAT</th><th class="n">Thuế</th><th class="n">Giá có VAT</th><th class="n">Chênh lệch</th></tr></thead><tbody id="bgBody"></tbody></table></div>`;
+  h+=`<h2>Bảng giá tháng ${tLabel(t)}</h2><div class="bar"><input class="in" id="bgQ" placeholder="Tìm mã, tên hàng hoặc tên gọi…" style="max-width:340px" value="${esc(bgQ)}"><button class="btn sm" data-a="bgadd">+ Thêm món</button><span class="sp"></span><span class="note" id="bgN"></span></div><div class="scroll"><table class="stack it"><thead><tr><th>Mã</th><th>Tên gọi</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Giá tháng trước</th><th class="n">Giá chưa VAT</th><th class="n">Thuế</th><th class="n">Giá có VAT</th><th class="n">So tháng trước</th><th></th></tr></thead><tbody id="bgBody"></tbody></table></div><p class="note">Bấm vào ô để sửa giá, thuế, tên gọi… rồi nhấn Enter hoặc bấm ra ngoài là tự lưu.</p>`;
   $('#s-bg').innerHTML=h;bgRows();lgRender(t);
 }
-function bgRows(){const L=BG[bgSel]||[],q=bgQ.trim().toUpperCase();const F=L.filter(x=>!q||x.ma.includes(q)||String(x.ten).toUpperCase().includes(q)||String(x.dienGiai).toUpperCase().includes(q));
+function bgCalc(x){const d=x.dgTruoc!=null?x.dg-x.dgTruoc:0;return{vat:fm(x.dg*(1+(+x.thue||0)/100)),cl:d?(d>0?'+':'')+fm(d):'',cls:'n '+(d>0?'up':d<0?'down':'')}}
+function bgRows(){const L=BG[bgSel]||[],q=bgQ.trim().toUpperCase();const F=L.map((x,i)=>({x,i})).filter(({x})=>x._new||!q||x.ma.includes(q)||String(x.ten).toUpperCase().includes(q)||String(x.dienGiai).toUpperCase().includes(q));
   $('#bgN').textContent=F.length+' / '+L.length+' món';
-  $('#bgBody').innerHTML=F.map(x=>{const d=x.dgTruoc!=null?x.dg-x.dgTruoc:0;return `<tr><td>${esc(x.ma)}</td><td>${esc(x.dienGiai)}</td><td>${esc(x.ten)}</td><td>${esc(x.dvt)}</td><td class="n">${x.dgTruoc!=null?fm(x.dgTruoc):''}</td><td class="n"><b>${fm(x.dg)}</b></td><td class="n">${esc(x.thue)}%</td><td class="n">${fm(x.dg*(1+(+x.thue||0)/100))}</td><td class="n ${d>0?'up':d<0?'down':''}">${d?(d>0?'+':'')+fm(d):''}</td></tr>`}).join('')}
+  $('#bgBody').innerHTML=F.map(({x,i})=>{const c=bgCalc(x);return `<tr data-bi="${i}"><td><input data-bk="ma" value="${esc(x.ma)}" inputmode="numeric"></td><td><input data-bk="dienGiai" value="${esc(x.dienGiai)}"></td><td><input data-bk="ten" value="${esc(x.ten)}"></td><td><input data-bk="dvt" value="${esc(x.dvt)}" style="width:64px"></td><td class="n">${x.dgTruoc!=null?fm(x.dgTruoc):''}</td><td><input class="n" data-bk="dg" value="${x.dg?fm(x.dg):''}" inputmode="decimal" style="font-weight:700;width:96px"></td><td><input class="n" data-bk="thue" value="${esc(x.thue)}" inputmode="numeric" style="width:46px"></td><td class="n" data-c="vat">${c.vat}</td><td class="${c.cls}" data-c="cl">${c.cl}</td><td><button class="btn sm dang" data-bgdel="${i}" aria-label="Xóa món">✕</button></td></tr>`}).join('')}
 async function lgRender(t){const box=$('#lgBox');if(!box)return;let L;
   if(API){if(!LG[t]){box.innerHTML='<div class="empty">Đang kiểm tra các hóa đơn trong tháng…</div>';try{LG[t]=(await call('lechGia',{thang:t})).list}catch(e){LG[t]=[]}}L=LG[t]}
-  else{const m=bgMap(t)||{};L=[];for(const h of allInv())if(thang(h.ngay)===t)for(const i of h.items||[]){const b=m[i.ma];if(b&&Math.abs((+i.dg||0)-b.dg)>0.5)L.push({ngay:h.ngay,so:h.so,nhom:h.nhom,ma:i.ma,ten:i.ten,sl:i.sl,dg:i.dg,dgBao:b.dg,chenh:i.dg-b.dg})}}
+  else{const m=bgMap(t)||{};L=[];for(const h of allInv())if(thang(h.ngay)===t)for(const i of h.items||[]){const b=m[i.ma];if(b&&offBG(b,i.dg))L.push({ngay:h.ngay,so:h.so,nhom:h.nhom,ma:i.ma,ten:i.ten,sl:i.sl,dg:i.dg,dgBao:b.dg,chenh:i.dg-b.dg})}}
   if(!$('#lgBox'))return;
   $('#lgBox').innerHTML=L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Ngày</th><th>Số HĐ</th><th>Nhóm</th><th>Mã</th><th>Tên hàng</th><th class="n">SL</th><th class="n">Giá hóa đơn</th><th class="n">Bảng giá</th><th class="n">Chênh / đơn vị</th><th class="n">Tiền chênh</th></tr></thead><tbody>${L.sort((a,b)=>a.ngay<b.ngay?1:-1).map(x=>`<tr><td>${esc(dmy(x.ngay))}</td><td>${esc(pad(x.so))}</td><td>${gTag(x.nhom||'')}</td><td>${esc(x.ma)}</td><td>${esc(x.ten)}</td><td class="n">${fq(x.sl)}</td><td class="n"><b>${fm(x.dg)}</b></td><td class="n">${fm(x.dgBao)}</td><td class="n ${x.chenh>0?'up':'down'}">${x.chenh>0?'+':''}${fm(x.chenh)}</td><td class="n ${x.chenh>0?'up':'down'}">${x.chenh>0?'+':''}${fm(x.chenh*(+x.sl||0))}</td></tr>`).join('')}</tbody></table></div>${API?'<p class="note">Kiểm tra tất cả hóa đơn đã nhập trong tháng. <button class="btn sm" data-a="lgre">Kiểm tra lại</button></p>':''}`:`<div class="alert ok"><div>Không có món nào khác bảng giá trong tháng ${tLabel(t)}.</div>${API?'<button class="btn sm" data-a="lgre">Kiểm tra lại</button>':''}</div>`;
 }
 $('#s-bg').addEventListener('input',e=>{if(e.target.id==='bgQ'){bgQ=e.target.value;bgRows()}});
+$('#s-bg').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.bk)e.target.blur()});
+$('#s-bg').addEventListener('change',e=>{const k=e.target.dataset.bk;if(!k)return;e.stopImmediatePropagation();const tr=e.target.closest('tr[data-bi]'),t=bgSel,x=(BG[t]||[])[+tr.dataset.bi];if(!x)return;
+  const old=x._new?null:{ma:x.ma,dienGiai:x.dienGiai||''};
+  if(k==='dg'){const v=vn(e.target.value);if(!v){toast('Giá không hợp lệ');e.target.value=x.dg?fm(x.dg):'';return}x.dg=v;e.target.value=fm(v)}
+  else if(k==='thue')x.thue=+e.target.value||0;else if(k==='ma'){const v=e.target.value.replace(/\D/g,'');x.ma=v?v.padStart(6,'0'):'';e.target.value=x.ma;const c=cat.find(z=>z.ma===x.ma);if(c&&x._new){x.ten=x.ten||c.ten;x.dvt=x.dvt||c.dvt;x.thue=c.thue;if(!x.dg)x.dg=c.dg;bgRows()}}else x[k]=e.target.value.trim();
+  const c=bgCalc(x);const v=tr.querySelector('[data-c=vat]'),l=tr.querySelector('[data-c=cl]');if(v)v.textContent=c.vat;if(l){l.textContent=c.cl;l.className=c.cls}
+  if(!x.ma||!x.dg){if(x._new)return;toast('Cần có mã hàng và giá');return}
+  saveBGItem(t,x,old)},true);
 $('#s-bg').addEventListener('change',async e=>{
   if(e.target.id==='bgM'){bgSel=e.target.value;rBG();return}
   if(e.target.id!=='bgx')return;const f=e.target.files[0];if(!f)return;
@@ -515,7 +530,7 @@ $('#dlg').addEventListener('input',ev=>{
 $('#dlg').addEventListener('keydown',ev=>{if(ev.key!=='Enter'||!ev.target.closest('tr[data-r]'))return;ev.preventDefault();const tr=ev.target.closest('tr[data-r]');if(+tr.dataset.r===ed.items.length-1){$('[data-a=addrow]').click()}else{tr.nextElementSibling.querySelector('[data-f=ma]').focus()}});
 function edCheck(){const box=$('#edGia');if(!box)return;const m=bgMap(thang(cur));const rows=$('#dlg').querySelectorAll('tr[data-r]');
   if(!m){box.innerHTML=`<p class="note">Chưa có bảng giá tháng ${tLabel(thang(cur))} để so giá.</p>`;rows.forEach(r=>r.classList.remove('lech'));return}
-  const bad=[];rows.forEach(r=>{const it=ed.items[+r.dataset.r],b=it&&m[it.ma],l=b&&it.dg&&Math.abs(it.dg-b.dg)>0.5;r.classList.toggle('lech',!!l);r.title=b?'Bảng giá: '+fm(b.dg):'';if(l)bad.push(`<li><b>${esc(it.ten)}</b>: hóa đơn ${fm(it.dg)} · bảng giá ${fm(b.dg)} (<span class="${it.dg>b.dg?'up':'down'}">${it.dg>b.dg?'+':''}${fm(it.dg-b.dg)}</span>)</li>`)});
+  const bad=[];rows.forEach(r=>{const it=ed.items[+r.dataset.r],b=it&&m[it.ma],l=b&&it.dg&&offBG(b,it.dg);r.classList.toggle('lech',!!l);r.title=b?'Bảng giá: '+fm(b.dg):'';if(l)bad.push(`<li><b>${esc(it.ten)}</b>: hóa đơn ${fm(it.dg)} · bảng giá ${fm(b.dg)} (<span class="${it.dg>b.dg?'up':'down'}">${it.dg>b.dg?'+':''}${fm(it.dg-b.dg)}</span>)</li>`)});
   box.innerHTML=bad.length?`<div class="alert warn"><div><b>${bad.length} món khác bảng giá tháng ${tLabel(thang(cur))}:</b><ul style="margin:4px 0 0;padding-left:18px">${bad.join('')}</ul></div></div>`:'<p class="note">✓ Giá các món khớp bảng giá.</p>'}
 function readHead(){ed.so=pad($('#fSo').value);ed.nhom=$('#fNhom').value;ed.tongHD=vn($('#fTong').value);ed.dungNgay=$('#fEarly').checked?$('#fDung').value:cur;ed.ngay=cur}
 
@@ -592,6 +607,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.edit!=null){openEd(+t.dataset.edit);return}
   if(t.dataset.dmdel!=null){if(t.dataset.sure){const rm=cat.splice(+t.dataset.dmdel,1)[0];saveCat([],[rm&&rm.ma]);dmRows()}else{t.dataset.sure=1;t.textContent='Xóa?'}return}
   if(t.dataset.tk!=null){tkDlg(users[+t.dataset.tk]);return}
+  if(t.dataset.bgdel!=null){if(t.dataset.sure){const L=BG[bgSel]||[],x=L[+t.dataset.bgdel];if(!x)return;L.splice(+t.dataset.bgdel,1);bgRows();delBGItem(bgSel,x._new?null:{ma:x.ma,dienGiai:x.dienGiai||''})}else{t.dataset.sure=1;t.textContent='Xóa?'}return}
   if(t.dataset.del!=null){ed.items.splice(+t.dataset.del,1);readHead();drawEd();edCheck();return}
   const a=t.dataset.a;if(!a)return;
   if(a==='close')$('#dlg').close();
@@ -613,6 +629,7 @@ document.addEventListener('click',ev=>{
   if(a==='clrbth'){if(t.dataset.sure){D(cur).bth=[];persistBTH(cur);render()}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='applybth'){let n=0;const chg=new Set();for(const r of compare(cur))if(r.h&&r.b){const p=r.p;if(p.nhom&&r.h.nhom!==p.nhom){r.h.nhom=p.nhom;n++;chg.add(r.h)}const nd=p.early?p.dung:cur;if((r.h.dungNgay||cur)!==nd){r.h.dungNgay=nd;n++;chg.add(r.h)}}if(chg.size)persistInvs([...chg]);render();toast('Đã cập nhật '+n+' thông tin theo bảng tổng hợp')}
   if(a==='lgre'){delete LG[bgSel];lgRender(bgSel)}
+  if(a==='bgadd'){const L=BG[bgSel];if(!L)return;L.unshift({ma:'',ten:'',dvt:'',dg:0,thue:5,dienGiai:'',dgTruoc:null,_new:1});bgRows();const f=$('#bgBody input[data-bk=ma]');f&&f.focus()}
   if(a==='tknew')tkDlg(null);
   if(a==='tksave'){const u={user:$('#tUser').value.trim(),ten:$('#tTen').value.trim(),vaiTro:$('#tRole').value,pass:$('#tPass').value,hoatDong:$('#tAct').checked};
     call('saveUser',{u}).then(()=>{$('#dlg').close();toast('Đã lưu tài khoản '+u.user);rTK()}).catch(()=>{})}

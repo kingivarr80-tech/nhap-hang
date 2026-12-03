@@ -46,7 +46,11 @@ h2:first-child{margin-top:0}
 .wk tr.wknh td{font-weight:800;background:#f3f6fb;border-top:1px solid var(--line)}
 .wk tr.wktt td{padding-top:6px;padding-bottom:6px}.wk tr.wktt td:first-child{padding-left:22px;color:var(--mut,#6b7280);font-weight:600}
 .ttb{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid #f2b8b5;color:var(--bad);background:#fff;white-space:nowrap}
-.ttb:hover{background:#fdeceb}.ttb.on{border-color:#bfe5cd;background:#e8f6ee;color:var(--ok)}.ttb.on:hover{background:#d6efdf}.wk tr.wksec td{background:var(--soft,#f5f6f7);font-weight:700;font-size:13px;color:var(--mut,#6b7280);padding-top:14px}.wk tr.wkeq td{font-weight:800;border-top:2px solid var(--ink,#111)}.wk tr.wkgt small{font-weight:500}
+.ttb:hover{background:#fdeceb}.ttb.dn{border-color:#c7d2fe;background:#eef2ff;color:#4f46e5}
+a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}a.btn.pri{color:var(--bg)}a.ttb{text-decoration:none}
+.todo{border:1px solid var(--line);border-radius:14px;padding:12px 16px 6px;margin:4px 0 20px;background:#fff}.todoh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.todoh h2{margin:0;font-size:18px}
+.todoi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.todoi.lo{opacity:.72}.todoi .tx{display:flex;flex-direction:column;flex:1;min-width:0}
+.tg{font-size:11px;font-weight:700;border-radius:6px;padding:3px 8px;min-width:58px;text-align:center}.tg.kt{background:#eef2ff;color:#4f46e5}.tg.cho{background:#e6f6f3;color:#0f766e}.ttb.on{border-color:#bfe5cd;background:#e8f6ee;color:var(--ok)}.ttb.on:hover{background:#d6efdf}.wk tr.wksec td{background:var(--soft,#f5f6f7);font-weight:700;font-size:13px;color:var(--mut,#6b7280);padding-top:14px}.wk tr.wkeq td{font-weight:800;border-top:2px solid var(--ink,#111)}.wk tr.wkgt small{font-weight:500}
 .wkbar td{border-bottom:0;padding-top:6px}.wkb{height:46px;display:flex;align-items:flex-end;justify-content:flex-end}.wkb i{display:block;width:46%;margin-left:auto;background:var(--ink,#111);border-radius:4px 4px 0 0;opacity:.8}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:16px;border-top:6px solid var(--gc,var(--ink))}
@@ -119,7 +123,7 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
       <input type="date" id="day" aria-label="Ngày nhập hàng">
       <button class="btn sm" id="next" aria-label="Ngày sau">›</button>
     </div>
-    <div class="who" id="who" hidden><b id="whoName"></b><button class="btn sm" data-a="pw">Đổi mật khẩu</button><button class="btn sm" data-a="logout">Đăng xuất</button></div>
+    <div class="who" id="who" hidden><b id="whoName"></b><a class="btn sm" href="https://kingivarr80-tech.github.io/robot-ke-toan/" target="_blank" rel="noopener">Robot Kế toán ↗</a><button class="btn sm" data-a="pw">Đổi mật khẩu</button><button class="btn sm" data-a="logout">Đăng xuất</button></div>
   </div>
   <nav id="tabs">
     <button data-t="tq" class="on">Tổng quan</button>
@@ -308,6 +312,13 @@ async function save(d){
 }
 // ---- online (GitHub + Apps Script) ----
 let token='',me=null,polling=0,busy=0;
+const KT_API='https://script.google.com/macros/s/AKfycbxhRapjPrrEqfirtZ-3XMtkDzWgQZdJeACeUFebyjxpY9jMTqgjBnrpWzQd0v2ffDWR/exec';
+const KT_URL='https://kingivarr80-tech.github.io/robot-ke-toan/';
+let ktTok='',KTD=null,KTL=0,DN={},DNX=null;
+try{ktTok=localStorage.getItem('nh-kt')||''}catch(e){}
+async function ktCall(fn,...args){const r=await fetch(KT_API,{method:'POST',body:JSON.stringify({fn,args:[ktTok,...args]})});const j=await r.json();
+  if(!j.ok){if(j.error==='HET_PHIEN'){ktTok='';KTD=null;try{localStorage.removeItem('nh-kt')}catch(e){}throw new Error('Phiên Robot Kế toán đã hết. Đăng xuất rồi đăng nhập lại để dùng tiếp.')}throw new Error(j.error||'Lỗi Robot Kế toán')}return j.data}
+async function ktLoad(force){if(!API||!ktTok)return;if(!force&&KTD&&Date.now()-KTL<60000)return;try{KTD=await ktCall('taiDuLieu');KTL=Date.now()}catch(e){KTD=null}if(tab==='tq'&&!$('#dlg').open)render()}
 try{token=localStorage.getItem('nh-token')||'';me=JSON.parse(localStorage.getItem('nh-me')||'null')}catch(e){}
 async function call(action,body){
   busy++;$('#status').textContent='Đang lưu…';
@@ -326,7 +337,7 @@ async function loadApi(quiet){
     for(const d in j.data.bth)D(d).bth=j.data.bth[d];
     for(let d=from;d<=to;d=addD(d,1))delete CHOT[d];Object.assign(CHOT,j.data.chot||{});
     if(j.data.khoa){KHOA={};for(const t of j.data.khoa)KHOA[t]={}}
-    if(j.data.tt)TTN=j.data.tt;
+    if(j.data.tt)TTN=j.data.tt;DN=j.data.dn||{};
     if(j.data.ghim!==undefined&&setGhimVal(j.data.ghim)){loadApi(quiet);return}
     if(j.data.bg){for(const t in j.data.bg){BG[t]=j.data.bg[t].length?j.data.bg[t]:undefined;BGL[t]=2}bgThangs=j.data.bgThangs||bgThangs}
     cat=j.data.danhmuc.sort((a,b)=>String(a.ten).localeCompare(String(b.ten)));fillDL();
@@ -337,7 +348,7 @@ async function loadApi(quiet){
 async function persistInvs(list){if(API){try{await call('putInvs',{list:list.map(h=>({...h,ngay:h.ngay||cur}))})}catch(e){}loadApi(1);return}[...new Set(list.map(h=>h.ngay||cur))].forEach(save)}
 async function persistDel(h){if(API){try{await call('delInv',{so:h.so})}catch(e){}loadApi(1);return}save(h.ngay||cur)}
 async function persistBTH(d){if(API){try{await call('putBTH',{ngay:d,list:D(d).bth})}catch(e){}loadApi(1);return}save(d)}
-function logout(msg){token='';me=null;try{localStorage.removeItem('nh-token');localStorage.removeItem('nh-me')}catch(e){}showLogin(msg)}
+function logout(msg){if(ktTok){try{fetch(KT_API,{method:'POST',body:JSON.stringify({fn:'dangXuat',args:[ktTok]})})}catch(e){}}token='';me=null;ktTok='';KTD=null;try{localStorage.removeItem('nh-token');localStorage.removeItem('nh-me');localStorage.removeItem('nh-kt')}catch(e){}showLogin(msg)}
 function showLogin(msg){
   $('#login').hidden=false;$('#lgMsg').textContent=/^https?:/.test(API)?(msg||''):'Chưa dán link Apps Script vào file index.html (dòng const API=...).';$('#lgUser').focus();
 }
@@ -345,13 +356,16 @@ $('#lgForm').addEventListener('submit',async e=>{e.preventDefault();$('#lgMsg').
   try{const r=await fetch(API,{method:'POST',body:JSON.stringify({action:'login',user:$('#lgUser').value,pass:$('#lgPass').value})});const j=await r.json();
     if(!j.ok){$('#lgMsg').textContent=j.loi;return}
     token=j.token;me=j.me;try{localStorage.setItem('nh-token',token);localStorage.setItem('nh-me',JSON.stringify(me))}catch(e){}
+    ktTok='';KTD=null;try{localStorage.removeItem('nh-kt')}catch(e){}
+    if(me&&me.kt){try{const r2=await fetch(KT_API,{method:'POST',body:JSON.stringify({fn:'dangNhap',args:[$('#lgUser').value,$('#lgPass').value]})});const j2=await r2.json();if(j2.ok){ktTok=j2.data.token;try{localStorage.setItem('nh-kt',ktTok)}catch(e){}}}catch(e){}}
     $('#login').hidden=true;$('#lgPass').value='';startApi();
   }catch(err){$('#lgMsg').textContent='Không kết nối được máy chủ'}});
 function startApi(){
   $('#who').hidden=false;$('#whoName').textContent=me?me.ten:'';
   document.querySelector('#tabs [data-t=tk]').hidden=!(me&&me.vaiTro==='admin');
-  loadApi();
-  if(!polling)polling=setInterval(()=>{if(!document.hidden&&!$('#dlg').open&&!busy)loadApi(1)},30000);
+  {const pw=$('#who [data-a=pw]');if(pw)pw.hidden=!!(me&&me.kt)}
+  loadApi();ktLoad(true);
+  if(!polling)polling=setInterval(()=>{if(!document.hidden&&!$('#dlg').open&&!busy){loadApi(1);ktLoad()}},30000);
 }
 // ---- tài khoản (admin) ----
 let users=[];
@@ -437,7 +451,7 @@ function rTQ(){
   const CH=isChot(cur);
   const s=stats(cur),nx=addD(cur,1),cmp=compare(cur),bad=cmp.filter(r=>r.iss.some(i=>i[0]==='bad')).length;
   const B=D(cur).bth,H=D(cur).hoadon;
-  let h=`<h2>Ngày ${esc(wd(cur))} ${esc(dmy(cur))}/${cur.slice(0,4)}</h2>`;
+  let h=todoHTML()+`<h2>Ngày ${esc(wd(cur))} ${esc(dmy(cur))}/${cur.slice(0,4)}</h2>`;
   if(!H.length&&!B.length)h+=RO()?chotBar()+'<div class="empty">Không có hóa đơn nào cho ngày này.</div>':`<div class="empty">Chưa có hóa đơn nào cho ngày này.</div>`;
   else{
     h+=chotBar();
@@ -473,6 +487,53 @@ function rTQ(){
   h+=weekHTML();
   $('#s-tq').innerHTML=h;
 }
+
+function choNo(){const td=iso(new Date()),un=[],ln={};
+  for(const d of Object.keys(days).filter(d=>d<=td).sort()){const s=stats(d);if(s.ALL.nhap>0&&!TTN[d]){if(DN[d])(ln[DN[d].ma]=ln[DN[d].ma]||[]).push(d);else un.push({d,s})}}
+  return{un,ln}}
+function todoHTML(){if(!API||!me)return '';const it=[];
+  if(KTD){const m=KTD.me||{},uN=id=>((KTD.users||[]).find(u=>u.id===id)||{}).hoTen||'';
+    for(const p of (KTD.phieu||[]).filter(p=>!p.luuTru)){const s=(p.buoc||[])[p.hienTai||0],t=p.ma+' · '+p.tieuDe;
+      if(p.trangThai==='cho_duyet'&&s&&s.ai===m.id)it.push({k:'kt',t,d:p.loai+' · '+fm(p.soTien)+' · chờ bạn duyệt',b:'Mở để duyệt',hot:1});
+      else if(p.trangThai==='can_sua'&&p.nguoiTrinh===m.id)it.push({k:'kt',t,d:'Bị trả về, cần sửa',b:'Mở'});
+      else if(p.trangThai==='da_duyet'&&!p.thanhToan&&['quan_tri','ke_toan'].includes(m.vaiTro))it.push({k:'kt',t,d:'Đã duyệt · chờ chi '+fm(p.soTien),b:'Mở'});
+      else if(p.trangThai==='cho_duyet'&&p.nguoiTrinh===m.id&&s)it.push({k:'kt',t,d:'Bạn trình · đang chờ '+uN(s.ai)+' duyệt',lo:1})}}
+  const {un,ln}=choNo();
+  if(un.length)it.push({k:'cho',t:un.length+' ngày chưa thanh toán MM · '+fm(un.reduce((a,x)=>a+x.s.ALL.nhap,0)),d:un.map(x=>wd(x.d)+' '+dmy(x.d)).join(', '),a:ktTok?'dnopen':'',b:ktTok?'Lập ĐNTT':''});
+  for(const ma in ln)it.push({k:'cho',t:'ĐNTT '+ma+' đang trình ký',d:'Tiền chợ '+ln[ma].map(dmy).join(', ')+' · kế toán xác nhận đã chi sẽ tự chuyển Đã TT',lo:1});
+  it.sort((a,b)=>(b.hot||0)-(a.hot||0)||(a.lo||0)-(b.lo||0));
+  const note=KTD?'':(ktTok?' · đang tải Robot Kế toán…':(me.kt?' · phiên Robot Kế toán đã hết, đăng xuất rồi đăng nhập lại':' · đăng nhập bằng tài khoản Robot Kế toán để thấy phiếu trình ký'));
+  return `<section class="todo"><div class="todoh"><h2>Việc cần làm</h2><span class="note">${it.length} việc${note}</span><a class="btn sm" href="${KT_URL}" target="_blank" rel="noopener" style="margin-left:auto">Mở Robot Kế toán ↗</a></div>${it.length?it.map(x=>`<div class="todoi${x.lo?' lo':''}"><span class="tg ${x.k}">${x.k==='kt'?'Kế toán':'Chợ'}</span><div class="tx"><b>${esc(x.t)}</b><span class="note">${esc(x.d)}</span></div>${x.a?`<button class="btn sm pri" data-a="${x.a}">${x.b}</button>`:x.b?`<a class="btn sm${x.hot?' pri':''}" href="${KT_URL}" target="_blank" rel="noopener">${x.b} ↗</a>`:''}</div>`).join(''):'<div class="note" style="padding:10px 0 2px">Không có việc nào cần xử lý.</div>'}</section>`}
+// ---- Lập ĐNTT tiền chợ sang Robot Kế toán ----
+async function dnDlg(){if(!ktTok){toast('Đăng nhập bằng tài khoản Robot Kế toán để lập ĐNTT');return}
+  await ktLoad(true);if(!KTD){toast('Chưa kết nối được Robot Kế toán');return}
+  const {un}=choNo();if(!un.length){toast('Không còn ngày nào chưa thanh toán');return}
+  const U=(KTD.users||[]).filter(u=>!u.khoa&&u.vaiTro!=='xem'),tp=(((KTD.cfg||{}).mau||{}).ds||[]).find(t=>t.loai==='Đề nghị thanh toán')||{},B=(tp.buoc||[]).filter(id=>U.some(u=>u.id===id));
+  const Uo=[...B.map(id=>U.find(u=>u.id===id)),...U.filter(u=>!B.includes(u.id))];
+  DNX={un,tp};
+  $('#dlg').innerHTML=`<div class="dh"><h3>Lập đề nghị thanh toán tiền chợ</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
+  <div class="db"><p class="note">Phiếu được tạo bên <b>Robot Kế toán</b> và đi theo luồng duyệt như phiếu thường. Khi kế toán bấm <b>Xác nhận đã chi</b>, các ngày dưới đây tự chuyển <b>✓ Đã TT</b>.</p>
+  <table class="it"><thead><tr><th style="width:34px"></th><th>Ngày</th><th class="n">Số HĐ</th><th class="n">Tiền nhập</th></tr></thead><tbody>${un.map((x,i)=>`<tr><td><input type="checkbox" data-dnd="${i}" checked aria-label="Chọn ${dmy(x.d)}"></td><td><b>${wd(x.d)} ${dmy(x.d)}/${x.d.slice(0,4)}</b></td><td class="n">${x.s.ALL.nhapN}</td><td class="n">${fm(x.s.ALL.nhap)}</td></tr>`).join('')}</tbody><tfoot><tr class="tot"><td></td><td colspan="2">Số tiền đề nghị</td><td class="n" id="dnSum"></td></tr></tfoot></table>
+  <div class="form" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))"><label style="grid-column:1/-1">Tiêu đề<input class="in" id="dnTd"></label>
+  <label>Đơn vị nhận tiền<input class="in" id="dnNcc" value="MM Mega Market"></label>
+  <label>Hình thức<select class="in" id="dnHt"><option>Chuyển khoản</option><option>Tiền mặt</option><option>Chưa xác định</option></select></label>
+  <div style="grid-column:1/-1"><b style="font-size:13px">Người duyệt</b> <span class="note">(theo thứ tự, mặc định lấy từ mẫu ĐNTT bên Robot Kế toán)</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">${Uo.map(u=>`<label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" data-dnu="${esc(u.id)}" ${B.includes(u.id)?'checked':''}>${esc(u.hoTen)}<span class="note">${esc({quan_tri:'Quản trị',ke_toan:'Kế toán',duyet:'Duyệt',trinh:'Trình'}[u.vaiTro]||'')}</span></label>`).join('')}</div></div></div></div>
+  <div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" data-a="dnok" id="dnOk">Gửi trình ký</button></div>`;
+  $('#dlg').showModal();dnSum()}
+function dnSel(){return DNX?DNX.un.filter((x,i)=>{const c=document.querySelector(`[data-dnd="${i}"]`);return c&&c.checked}):[]}
+function dnSum(){const S=dnSel(),T=S.reduce((a,x)=>a+Math.round(x.s.ALL.nhap),0),e=$('#dnSum');if(!e)return;e.textContent=fm(T);
+  const ds=S.map(x=>x.d),r=ds.length?(ds.length===1?dmy(ds[0])+'/'+ds[0].slice(0,4):ds.map(dmy).join(', ')+'/'+ds[ds.length-1].slice(0,4)):'';
+  $('#dnTd').value='Thanh toán tiền hàng MM Mega Market ngày '+r;$('#dnOk').disabled=!S.length}
+async function dnOk(btn){const S=dnSel();if(!S.length)return;const buoc=[...document.querySelectorAll('[data-dnu]:checked')].map(e=>e.dataset.dnu);
+  if(!buoc.length){toast('Chọn ít nhất một người duyệt');return}
+  const hang=S.map(x=>({ten:'Tiền hàng MM ngày '+dmy(x.d)+'/'+x.d.slice(0,4)+' ('+x.s.ALL.nhapN+' HĐ)',dvt:'ngày',sl:1,dg:Math.round(x.s.ALL.nhap)}));
+  const nd=S.map(x=>dmy(x.d)+': '+allInv().filter(h=>h.ngay===x.d).map(h=>pad(h.so)).join(', ')).join('\n');
+  btn.disabled=true;btn.textContent='Đang gửi…';
+  try{const p=await ktCall('luuPhieu',{loai:'Đề nghị thanh toán',mau:DNX.tp.id||'',tieuDe:$('#dnTd').value,noiDung:'Tiền chợ từ Robot chợ. Hóa đơn MM:\n'+nd,hang,nhaCC:$('#dnNcc').value,hinhThuc:$('#dnHt').value,buoc});
+    const r=await call('ttLink',{ngays:S.map(x=>x.d),id:p.id,ma:p.ma});
+    $('#dlg').close();toast('Đã lập '+p.ma+' · '+fm(p.soTien)+' và gửi trình ký'+(r.trung&&r.trung.length?' · '+r.trung.length+' ngày đã có phiếu khác':''));loadApi(1);ktLoad(true)}
+  catch(e){toast(e&&e.message?e.message:'Không gửi được');btn.disabled=false;btn.textContent='Gửi trình ký'}}
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.dnd!=null)dnSum()});
 function weekHTML(){
   const dw=new Date(cur+'T00:00:00').getDay(),mon=addD(cur,-((dw+6)%7)),ds=[...Array(7)].map((_,i)=>addD(mon,i)),sun=ds[6];
   WKD=ds;
@@ -481,7 +542,7 @@ function weekHTML(){
   const ck=(g,d,k)=>` data-wkc="${g}|${d}|${k}" title="Bấm để xem chi tiết"`;
   const line=(lab,vals,cls,k,opt={})=>{const T=vals.reduce((a,b)=>a+b,0),TN=opt.n?opt.n.reduce((a,b)=>a+b,0):0;return `<tr class="${cls||''}"><td>${lab}</td>${vals.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck('ALL',ds[i],k):''}>${x?(opt.sign||'')+fm(x)+(opt.n?`<small class="wkn">${opt.n[i]} HĐ</small>`:''):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck('ALL','W',k):''}>${T?(opt.sign||'')+fm(T)+(opt.n?`<small class="wkn">${TN} HĐ</small>`:''):'–'}</td></tr>`};
   let h=`<h2 style="margin-top:28px">Báo cáo tuần ${dmy(mon)} – ${dmy(sun)}/${sun.slice(0,4)}</h2>
-  <div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="wkprev">‹ Tuần trước</button><button class="btn sm" data-a="wknext">Tuần sau ›</button>
+  <div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="wkprev">‹ Tuần trước</button><button class="btn sm" data-a="wknext">Tuần sau ›</button>${API&&ktTok&&choNo().un.length?'<button class="btn sm pri" data-a="dnopen">Lập ĐNTT tiền chợ</button>':''}
   <span class="sp"></span><span class="note">Tiền dùng theo ngày dùng thật, phần dưới đối chiếu với tiền nhập. <b>Bấm vào số tiền để xem chi tiết</b>, bấm vào ngày để mở ngày đó.</span></div>
   <div class="scroll"><table class="stack wk"><thead><tr><th>Tiền dùng</th>${ds.map((d,i)=>`<th class="n${C(i)}"><button class="wkd" data-wkday="${d}">${wd(d)}<br><small>${dmy(d)}</small></button></th>`).join('')}<th class="n">Cả tuần</th></tr></thead><tbody>`;
   for(const g of G){const v=S.map(s=>s[g.k].dung),mx=Math.max(...v,1),T=v.reduce((a,b)=>a+b,0);
@@ -491,7 +552,7 @@ function weekHTML(){
   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Đối chiếu với tiền nhập theo hóa đơn</td></tr>`;
   h+=line('Tiền nhập theo hóa đơn',S.map(s=>s.ALL.nhap),'wknh','nhap',{n:S.map(s=>s.ALL.nhapN)});
   {const has=ds.map((d,i)=>S[i].ALL.nhap>0),nd=has.filter(Boolean).length,ok=ds.filter((d,i)=>has[i]&&TTN[d]).length;
-   h+=`<tr class="wktt"><td>Thanh toán</td>${ds.map((d,i)=>`<td class="n${C(i)}">${has[i]?`<button class="ttb${TTN[d]?' on':''}" data-ttd="${d}" title="${TTN[d]?esc('Đánh dấu bởi '+(TTN[d].nguoi||'')+(TTN[d].luc?' lúc '+fmTime(TTN[d].luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${TTN[d]?'✓ Đã TT':'Chưa TT'}</button>`:Z}</td>`).join('')}<td class="n">${nd?`<span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span>`:'–'}</td></tr>`}
+   h+=`<tr class="wktt"><td>Thanh toán</td>${ds.map((d,i)=>`<td class="n${C(i)}">${has[i]?(DN[d]&&!TTN[d]?`<a class="ttb dn" href="${KT_URL}" target="_blank" rel="noopener" title="Đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">${esc(DN[d].ma)}</a>`:`<button class="ttb${TTN[d]?' on':''}" data-ttd="${d}" title="${TTN[d]?esc('Đánh dấu bởi '+(TTN[d].nguoi||'')+(TTN[d].luc?' lúc '+fmTime(TTN[d].luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${TTN[d]?'✓ Đã TT':'Chưa TT'}</button>`):Z}</td>`).join('')}<td class="n">${nd?`<span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span>`:'–'}</td></tr>`}
   h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
   h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'});
   h+=line('= Tổng dùng',V,'wkeq','dung');
@@ -872,6 +933,8 @@ document.addEventListener('click',ev=>{
     ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);edI=edIdx();const H=D(cur).hoadon,dup=H.findIndex((x,j)=>j!==edI&&key(x.so)!==edK&&key(x.so)===key(ed.so));
     if(dup>=0){toast('Số hóa đơn này đã có trong ngày');return}
     const old=edI>=0?H[edI]:null;if(edI>=0)H[edI]=ed;else H.push(ed);for(let j=H.length-1;j>=0;j--)if(H[j]!==ed&&(key(H[j].so)===key(ed.so)||(edK&&key(H[j].so)===edK)))H.splice(j,1);if(old&&API&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);const [nn,uu]=learn(ed.items);$('#dlg').close();render();const gl=giaLech(ed)||[];toast('Đã lưu hóa đơn '+pad(ed.so)+(gl.length?' · ⚠ '+gl.length+' món khác bảng giá':'')+(nn?' · thêm '+nn+' món vào danh mục':'')+(uu?' · cập nhật giá '+uu+' món':''))}
+  if(a==='dnopen'){dnDlg();return}
+  if(a==='dnok'){dnOk(t);return}
   if(a==='cmpopen'){cmpDlg();return}
   if(a==='cmpf'){CMP.f=t.dataset.f;cmpRender();return}
   if(a==='cmpcopy'){const T=$('#cmpT');if(!T)return;const s=[...T.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()).join('\t')).join('\n');navigator.clipboard.writeText(s).then(()=>toast('Đã sao chép, dán vào Excel được'),()=>toast('Trình duyệt chặn sao chép'));return}

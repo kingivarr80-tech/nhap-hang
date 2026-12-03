@@ -40,6 +40,7 @@ h2:first-child{margin-top:0}
 .lead{color:var(--mut);margin:0 0 14px;font-size:15px}
 .wk th,.wk td{white-space:nowrap}.wk td.wkcur{font-weight:700;border-left:2px solid #ffd84a;border-right:2px solid #ffd84a}.wk th.wkcur{background:#ffd84a;border-left:2px solid #ffd84a;border-right:2px solid #ffd84a}
 .wkd{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;text-align:right;line-height:1.25}.wkd:hover{text-decoration:underline}.wkd small{font-weight:500;color:var(--mut,#6b7280)}
+.wk tr.wkgt td{color:#9a6700;background:#fff8e1;font-weight:600}.wk tr.wkgt small{font-weight:500}
 .wkbar td{border-bottom:0;padding-top:6px}.wkb{height:46px;display:flex;align-items:flex-end;justify-content:flex-end}.wkb i{display:block;width:46%;margin-left:auto;background:var(--ink,#111);border-radius:4px 4px 0 0;opacity:.8}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:16px;border-top:6px solid var(--gc,var(--ink))}
@@ -474,6 +475,8 @@ function weekHTML(){
     h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${v.map((x,i)=>`<td class="n${ds[i]===cur?' wkcur':''}" style="${x?`background:color-mix(in srgb,${g.c} ${Math.round(6+x/mx*22)}%,transparent)`:''}">${x?fm(x):'<span class="note">–</span>'}</td>`).join('')}<td class="n"><b>${fm(tot(g.k))}</b></td></tr>`}
   const V=S.map(s=>s.ALL[f]),T=V.reduce((a,b)=>a+b,0),mx=Math.max(...V,1),nd=V.filter(x=>x).length;
   h+=`<tr class="tot"><td>Tổng cộng</td>${V.map((x,i)=>`<td class="n${ds[i]===cur?' wkcur':''}">${x?fm(x):'–'}</td>`).join('')}<td class="n">${fm(T)}</td></tr>`;
+  {const gf=wkM==='dung'?'nhanTruoc':'giaoTruoc',GV=S.map(s=>s.ALL[gf]),GN=S.map(s=>s.ALL[gf+'N']),GT=GV.reduce((a,b)=>a+b,0);
+   h+=`<tr class="wkgt"><td>↳ trong đó ${wkM==='dung'?'hàng giao trước<br><small class="note">nhận từ hôm trước</small>':'giao trước<br><small class="note">hàng dùng cho hôm sau</small>'}</td>${GV.map((x,i)=>`<td class="n${ds[i]===cur?' wkcur':''}">${x?fm(x)+`<br><small class="note">${GN[i]} HĐ</small>`:'<span class="note">–</span>'}</td>`).join('')}<td class="n">${GT?fm(GT):'–'}${GT&&T?`<br><small class="note">${Math.round(GT/T*100)}% tổng</small>`:''}</td></tr>`}
   h+=`<tr><td class="note">Số hóa đơn</td>${S.map((s,i)=>`<td class="n note${ds[i]===cur?' wkcur':''}">${s.ALL.nhapN||'–'}</td>`).join('')}<td class="n note">${S.reduce((a,s)=>a+s.ALL.nhapN,0)}</td></tr>`;
   h+=`<tr class="wkbar"><td></td>${V.map((x,i)=>`<td class="${ds[i]===cur?'wkcur':''}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
   h+='</tbody></table></div>';

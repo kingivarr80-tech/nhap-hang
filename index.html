@@ -424,7 +424,7 @@ function rTQ(){
   const s=stats(cur),nx=addD(cur,1),cmp=compare(cur),bad=cmp.filter(r=>r.iss.some(i=>i[0]==='bad')).length;
   const B=D(cur).bth,H=D(cur).hoadon;
   let h=`<h2>Ngày ${esc(wd(cur))} ${esc(dmy(cur))}/${cur.slice(0,4)}</h2>`;
-  if(!H.length&&!B.length)h+=RO()?chotBar()+'<div class="empty">Không có hóa đơn nào cho ngày này.</div>':`<div class="empty">Chưa có hóa đơn nào cho ngày này.<br><br><button class="btn pri" data-a="paste">Dán hóa đơn từ PDF</button> <button class="btn" data-a="new">Nhập tay hóa đơn</button></div>`;
+  if(!H.length&&!B.length)h+=RO()?chotBar()+'<div class="empty">Không có hóa đơn nào cho ngày này.</div>':`<div class="empty">Chưa có hóa đơn nào cho ngày này.</div>`;
   else{
     h+=chotBar();
     if(CH);else h+=B.length?(bad?`<div class="alert"><div><b>${bad} hóa đơn chưa khớp</b> với bảng tổng hợp.</div><button class="btn sm" data-go="dc">Xem đối chiếu</button></div>`:`<div class="alert ok"><div><b>Khớp</b> toàn bộ ${cmp.length} hóa đơn với bảng tổng hợp.</div></div>`):`<div class="alert warn"><div>Chưa có bảng tổng hợp để đối chiếu.</div><button class="btn sm" data-go="bth">Nạp bảng tổng hợp</button></div>`;

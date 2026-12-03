@@ -150,7 +150,7 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
 const GROUPS=[{k:'CAP123',n:'Cấp 123',c:'var(--c1)'},{k:'MAMNON',n:'Mầm non',c:'var(--c2)'},{k:'CANTIN',n:'Căn tin',c:'var(--c3)'},{k:'NHANVIEN',n:'Nhân viên',c:'var(--c4)'}];
 const GN=k=>(GROUPS.find(g=>g.k===k)||{n:'Chưa chọn nhóm'}).n;
 const GC=k=>(GROUPS.find(g=>g.k===k)||{c:'#8a949e'}).c;
-const UNITS=['KY','HOP','GOI','LOC','CHAI','CAI','HU','LON','TUI','BICH','THUNG','KHAY','BO','CAY','HU','VI','CHUC','TRAI'];
+const UNITS=['KY','HOP','GOI','LOC','CHAI','CAI','HU','LON','TUI','BICH','THUNG','KHAY','BO','CAY','HU','VI','CHUC','TRAI','NHUA'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fm=n=>Math.round(n||0).toLocaleString('vi-VN');
@@ -511,12 +511,74 @@ function rDC(){
 }
 
 function rDM(){
-  if(!$('#dmBody')){$('#s-dm').innerHTML=`<p class="lead">Danh mục mặt hàng dùng để gõ nhanh: trong hóa đơn chỉ cần gõ mã hoặc tên, phần mềm tự điền tên, ĐVT, đơn giá, thuế. Món mới gõ trong hóa đơn sẽ tự thêm vào đây; giá đổi thì cập nhật giá mới nhất.</p>
-  <div class="bar"><input class="in" id="dmQ" placeholder="Tìm theo mã hoặc tên…" style="max-width:320px"><button class="btn pri" data-a="dmadd">+ Thêm mặt hàng</button><span class="sp"></span><span class="note" id="dmN"></span></div>
+  if(!$('#dmBody')){$('#s-dm').innerHTML=`<p class="lead">Danh mục mặt hàng dùng để gõ nhanh: trong hóa đơn chỉ cần gõ mã hoặc tên, phần mềm tự điền tên, ĐVT, đơn giá, thuế. Món mới gõ trong hóa đơn sẽ tự thêm vào đây; giá đổi thì cập nhật giá mới nhất. Muốn bổ sung nhiều món một lần: bấm <b>Tải file lên</b> (hóa đơn PDF, file Excel có cột Mã hàng, hoặc file báo giá) hoặc kéo thả file vào đây. Phần mềm cho xem trước, chỉ thêm món chưa có.</p>
+  <div class="bar"><input class="in" id="dmQ" placeholder="Tìm theo mã hoặc tên…" style="max-width:320px"><button class="btn pri" data-a="dmadd">+ Thêm mặt hàng</button><button class="btn" data-a="dmup">⬆ Tải file lên</button><button class="btn" data-a="dmpaste">Dán chữ hóa đơn</button><input type="file" id="dmf" accept=".pdf,.xlsx,.txt" multiple hidden><span class="sp"></span><span class="note" id="dmN"></span></div>
   <div class="scroll"><table class="it"><thead><tr><th style="width:100px">Mã</th><th>Tên hàng</th><th style="width:90px">ĐVT</th><th class="n" style="width:120px">Đơn giá</th><th class="n" style="width:70px">% thuế</th><th class="n" style="width:110px">Giá sau thuế</th><th style="width:44px"></th></tr></thead><tbody id="dmBody"></tbody></table></div>`;
   $('#dmQ').addEventListener('input',e=>{dmQ=e.target.value;dmRows()});}
   dmRows();
 }
+// ---- bổ sung danh mục từ file ----
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function loadPdfJs(){if(window.pdfjsLib)return window.pdfjsLib;
+  await new Promise((ok,no)=>{const s=document.createElement('script');s.src=PDFJS+'pdf.min.js';s.onload=ok;s.onerror=()=>no(new Error('không tải được bộ đọc PDF, kiểm tra mạng'));document.head.appendChild(s)});
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';return window.pdfjsLib}
+function pdfLines(items){
+  const its=items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width||0,h:Math.abs(i.transform[3])||8}));
+  its.sort((a,b)=>b.y-a.y||a.x-b.x);const rows=[];
+  for(const it of its){let r=null;for(let k=rows.length-1;k>=0&&k>=rows.length-6;k--)if(Math.abs(rows[k].y-it.y)<=Math.max(1.5,it.h*0.3)){r=rows[k];break}
+    if(r)r.it.push(it);else rows.push({y:it.y,it:[it]})}
+  return rows.map(r=>{r.it.sort((a,b)=>a.x-b.x);let s='',end=null;for(const i of r.it){if(end!==null&&i.x-end>1)s+=i.x-end>25?'    ':' ';s+=i.s;end=i.x+i.w}return s}).join('\n')}
+async function pdfText(buf){const L=await loadPdfJs();const doc=await L.getDocument({data:new Uint8Array(buf)}).promise;const out=[];
+  for(let p=1;p<=doc.numPages;p++){const tc=await (await doc.getPage(p)).getTextContent();out.push(pdfLines(tc.items))}return out.join('\n\f\n')}
+function catFromText(txt){const m={};
+  for(const o of parsePDFText('Số hóa đơn: 0\n'+String(txt).normalize('NFC')))for(const i of o.items)if(i.ma&&i.ten&&!UNITS.includes(i.ten))m[i.ma]={ma:i.ma,ten:i.ten.toUpperCase(),dvt:i.dvt||'',dg:Math.round((+i.dg||0)*100)/100,thue:+i.thue||0};
+  return Object.values(m)}
+function catFromSheets(sh,name){const r=bgFromSheets(sh,name);if(r&&r.list.length)return r.list.map(x=>({ma:x.ma,ten:x.ten.toUpperCase(),dvt:x.dvt,dg:x.dg,thue:x.thue}));
+  for(const rows of sh){const hi=rows.findIndex(r=>r&&r.some(x=>/^\s*(mã|ma)\b/i.test(String(x||'')))&&r.some(x=>/t[eê]n/i.test(String(x||''))));if(hi<0)continue;
+    const H=rows[hi].map(x=>String(x||''));const ci=re=>H.findIndex(x=>re.test(x));
+    const cMa=ci(/^\s*(mã|ma)\b/i),cTen=ci(/t[eê]n/i),cDvt=ci(/đvt|dvt|đơn vị|don vi/i),cDg=ci(/gi[aá]/i),cT=ci(/thu[eế]|vat/i);
+    const L=[];for(const r of rows.slice(hi+1)){if(!r)continue;const ma=String(r[cMa]||'').trim();if(!/^\d{3,8}$/.test(ma))continue;const ten=String(r[cTen]||'').trim();if(!ten)continue;
+      let t=cT>=0?+String(r[cT]||'').replace('%','').replace(',','.')||0:0;if(t>0&&t<1)t=Math.round(t*100);
+      L.push({ma:ma.padStart(6,'0'),ten:ten.toUpperCase(),dvt:cDvt>=0?String(r[cDvt]||'').trim().toUpperCase():'',dg:cDg>=0?Math.round(vn(r[cDg])*100)/100:0,thue:t})}
+    if(L.length)return L}
+  return []}
+let DMI=null;
+async function dmFiles(files){const all=[],bad=[];toast('Đang đọc '+files.length+' file…');
+  for(const f of files){try{const n=f.name.toLowerCase();let L=[];
+      if(n.endsWith('.pdf'))L=catFromText(await pdfText(await f.arrayBuffer()));
+      else if(n.endsWith('.xlsx'))L=catFromSheets(await readXlsx(await f.arrayBuffer()),f.name);
+      else if(n.endsWith('.xls'))throw new Error('file .xls cũ, mở bằng Excel rồi lưu lại dạng .xlsx');
+      else L=catFromText(await f.text());
+      if(!L.length)bad.push(f.name+' (không thấy món nào)');all.push(...L)}
+    catch(e){bad.push(f.name+' ('+(e&&e.message||'lỗi đọc file')+')')}}
+  if(bad.length)toast('Không đọc được: '+bad.join('; '));
+  if(all.length)dmImpDlg(all)}
+function dmImpDlg(all){const m={};for(const x of all)m[x.ma]=x;const L=Object.values(m).sort((a,b)=>a.ten.localeCompare(b.ten)),nw=[],ch=[];let same=0;
+  for(const x of L){const c=cat.find(y=>y.ma===x.ma);if(!c)nw.push(x);else if(x.dg&&Math.abs((+c.dg||0)-x.dg)>0.5)ch.push({x,c});else same++}
+  DMI={nw,ch};
+  const head=(k,extra)=>`<thead><tr><th style="width:34px"><input type="checkbox" data-impall="${k}" ${k==='n'?'checked':''} aria-label="Chọn tất cả"></th><th style="width:80px">Mã</th><th>Tên hàng</th><th style="width:70px">ĐVT</th>${extra}</tr></thead>`;
+  const td=x=>`<td>${esc(x.ma)}</td><td>${esc(x.ten)}</td><td>${esc(x.dvt)}</td>`;
+  $('#dlg').innerHTML=`<div class="dh"><h3>Bổ sung danh mục</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
+  <div class="db"><p class="note">Đọc được <b>${L.length}</b> món: <b>${nw.length} món mới</b>, <b>${ch.length}</b> món đã có nhưng khác giá, ${same} món đã có giống hệt (bỏ qua).</p>
+  ${nw.length?`<p><b>Món mới</b> (bỏ chọn món không muốn thêm)</p><div class="scroll" style="max-height:340px"><table class="it">${head('n','<th class="n" style="width:100px">Đơn giá</th><th class="n" style="width:60px">% thuế</th>')}<tbody>${nw.map((x,i)=>`<tr><td><input type="checkbox" data-imp="n${i}" checked></td>${td(x)}<td class="n">${fm(x.dg)}</td><td class="n">${x.thue}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${ch.length?`<p style="margin-top:14px"><b>Món đã có, giá khác</b> (đánh dấu món muốn đổi sang giá mới)</p><div class="scroll" style="max-height:260px"><table class="it">${head('c','<th class="n" style="width:100px">Giá đang có</th><th class="n" style="width:100px">Giá trong file</th>')}<tbody>${ch.map(({x,c},i)=>`<tr><td><input type="checkbox" data-imp="c${i}"></td>${td(x)}<td class="n">${fm(c.dg)}</td><td class="n"><b>${fm(x.dg)}</b></td></tr>`).join('')}</tbody></table></div>`:''}
+  ${nw.length+ch.length?'':'<div class="alert ok"><div>Tất cả các món trong file đều đã có trong danh mục.</div></div>'}</div>
+  <div class="df"><span class="sp"></span><button class="btn" data-a="close">${nw.length+ch.length?'Hủy':'Đóng'}</button>${nw.length+ch.length?'<button class="btn pri" data-a="dmimpok" id="dmImpOk">Thêm vào danh mục</button>':''}</div>`;
+  if(!$('#dlg').open)$('#dlg').showModal();dmImpCnt()}
+function dmImpCnt(){const b=$('#dmImpOk');if(!b)return;const n=document.querySelectorAll('[data-imp^="n"]:checked').length,c=document.querySelectorAll('[data-imp^="c"]:checked').length;
+  b.textContent=n||c?('Thêm '+n+' món'+(c?' · đổi giá '+c+' món':'')):'Chưa chọn món nào';b.disabled=!(n||c)}
+function dmImpOk(){const sel=k=>[...document.querySelectorAll(`[data-imp^="${k}"]:checked`)].map(e=>+e.dataset.imp.slice(1));
+  const add=sel('n').map(i=>DMI.nw[i]),up=sel('c').map(i=>DMI.ch[i]),chg=[];
+  for(const x of add){if(cat.some(y=>y.ma===x.ma))continue;const c={ma:x.ma,ten:x.ten,dvt:x.dvt||'',dg:+x.dg||0,thue:+x.thue||0};cat.push(c);chg.push(c)}
+  for(const {x,c} of up){c.dg=x.dg;chg.push(c)}
+  cat.sort((a,b)=>a.ten.localeCompare(b.ten));if(chg.length)saveCat(chg);$('#dlg').close();DMI=null;dmQ='';if($('#dmQ'))$('#dmQ').value='';if(tab==='dm')dmRows();
+  toast('Đã thêm '+add.length+' món vào danh mục'+(up.length?', đổi giá '+up.length+' món':'')+' · tổng '+cat.length+' món')}
+document.addEventListener('change',ev=>{const t=ev.target;
+  if(t.id==='dmf'){const fs=[...t.files];t.value='';if(fs.length)dmFiles(fs);return}
+  if(t.dataset&&t.dataset.impall){document.querySelectorAll(`[data-imp^="${t.dataset.impall}"]`).forEach(e=>e.checked=t.checked);dmImpCnt();return}
+  if(t.dataset&&t.dataset.imp)dmImpCnt()});
+document.addEventListener('dragover',ev=>{if(tab==='dm'&&ev.dataTransfer&&[...ev.dataTransfer.types].includes('Files'))ev.preventDefault()});
+document.addEventListener('drop',ev=>{if(tab!=='dm'||!ev.dataTransfer||!ev.dataTransfer.files.length)return;ev.preventDefault();dmFiles([...ev.dataTransfer.files])});
 function dmRows(){
   const q=dmQ.trim().toUpperCase(),L=cat.map((c,i)=>({c,i})).filter(o=>!q||o.c.ma.includes(q)||o.c.ten.toUpperCase().includes(q));
   $('#dmN').textContent=cat.length+' mặt hàng';
@@ -616,10 +678,16 @@ function parsePDFText(txt){
     const nm=c.match(/Ngày\s*mua\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*([\d:]+)?/i);
     const g=c.match(/\b(CAN TIN|CAP 123|MAM NON|NHAN VIEN)\b/);const tong=c.match(/đã\s*có\s*thuế\s*GTGT\s*:?\s*([\d.]+)/i);
     const items=[];
-    for(const line of c.split(/\n/)){const tk=line.trim().split(/\s+/);if(!/^\d{6}$/.test(tk[0])||tk.length<8)continue;
-      const nums=tk.slice(-6);if(!nums.every(x=>/^[\d.,]+$/.test(x)))continue;
-      let mid=tk.slice(1,-6),dvt='';if(mid.length>1&&UNITS.includes(mid[mid.length-1])){dvt=mid.pop()}
-      let ten=mid.join(' ');if(mid.length===0||(mid.length===1&&dvt===''&&UNITS.includes(mid[0]))){dvt=mid[0]||'';const ls=c.split(/\n/),k=ls.indexOf(line);ten=((ls[k-1]||'').trim()+' '+(ls[k+1]||'').trim()).trim()}
+    const ls=c.split(/\n/),cut=s=>String(s||'').split(/\s{3,}/)[0].trim(),isN=x=>/^[\d.,]+$/.test(x);
+    for(let k=0;k<ls.length;k++){let tk=ls[k].trim().split(/\s+/);if(!/^\d{6}$/.test(tk[0]))continue;
+      let ok=0;for(let d=0;d<=3&&tk.length-d>=7;d++){const T=tk.slice(0,tk.length-d),ns=T.slice(-6);if(!ns.every(isN))continue;const v=ns.map(vn);
+        if(![0,5,8,10].includes(v[4])||Math.abs(v[3]*(1+v[4]/100)-v[5])>Math.max(3,v[5]*0.01))continue;tk=T;ok=1;break}
+      if(!ok)continue;const nums=tk.slice(-6);
+      let mid=tk.slice(1,-6),dvt='';
+      if(mid.length>1&&UNITS.includes(mid[mid.length-1])){dvt=mid.pop();if(dvt==='NHUA'&&mid[mid.length-1]==='CHAI'){mid.pop();dvt='CHAI NHUA'}}
+      let ten=mid.join(' ');
+      if(mid.length===0||(mid.length===1&&UNITS.includes(mid[0]))){dvt=mid[0]||dvt;ten=(cut(ls[k-1])+' '+cut(ls[k+1])).trim()}
+      else if(!dvt){const nb=[cut(ls[k-1]),cut(ls[k+1])].filter(x=>/^[A-Z]{2,6}$/.test(x));if(nb.length)dvt=nb.join(' ')}
       items.push({ma:tk[0],ten,dvt,sl:vn(nums[0]),dg:vn(nums[1]),thue:+nums[4]||0,tt:vn(nums[5])});}
     const ngay=nm?fromDMY(nm[1]):cur;
     const pv=out.find(o=>o.so===pad(so));if(pv){pv.items.push(...items);pv.tongHD=pv.tongHD||(tong?vn(tong[1]):0);pv.nhom=pv.nhom||(g?g[1].replace(/\s/g,''):'');continue}
@@ -692,6 +760,9 @@ document.addEventListener('click',ev=>{
     ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);edI=edIdx();const H=D(cur).hoadon,dup=H.findIndex((x,j)=>j!==edI&&key(x.so)!==edK&&key(x.so)===key(ed.so));
     if(dup>=0){toast('Số hóa đơn này đã có trong ngày');return}
     const old=edI>=0?H[edI]:null;if(edI>=0)H[edI]=ed;else H.push(ed);for(let j=H.length-1;j>=0;j--)if(H[j]!==ed&&(key(H[j].so)===key(ed.so)||(edK&&key(H[j].so)===edK)))H.splice(j,1);if(old&&API&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);const [nn,uu]=learn(ed.items);$('#dlg').close();render();const gl=giaLech(ed)||[];toast('Đã lưu hóa đơn '+pad(ed.so)+(gl.length?' · ⚠ '+gl.length+' món khác bảng giá':'')+(nn?' · thêm '+nn+' món vào danh mục':'')+(uu?' · cập nhật giá '+uu+' món':''))}
+  if(a==='dmup'){$('#dmf').click();return}
+  if(a==='dmpaste'){textDlg('Dán chữ hóa đơn để bổ sung danh mục','Mở file PDF hóa đơn, bấm Ctrl+A rồi Ctrl+C, dán vào ô dưới. Dán được nhiều hóa đơn một lần.',txt=>{const L=catFromText(txt);if(!L.length){toast('Không thấy món nào trong chữ đã dán');return}dmImpDlg(L)});return}
+  if(a==='dmimpok'){dmImpOk();return}
   if(a==='dmadd'){cat.unshift({ma:'',ten:'',dvt:'',dg:0,thue:5});dmQ='';if($('#dmQ'))$('#dmQ').value='';dmRows();$('#dmBody [data-k=ma]').focus()}
   if(a==='delinv'){if(t.dataset.sure){edI=edIdx();const rm=edI>=0?D(cur).hoadon.splice(edI,1)[0]:ed;persistDel(rm);$('#dlg').close();render();toast('Đã xóa hóa đơn')}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='paste')textDlg('Dán hóa đơn từ PDF','Mở file PDF hóa đơn, bấm Ctrl+A rồi Ctrl+C, dán vào ô dưới. Dán được nhiều hóa đơn cùng lúc; hóa đơn đã có sẽ được thay bằng bản mới.',txt=>{

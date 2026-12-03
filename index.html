@@ -41,7 +41,12 @@ h2:first-child{margin-top:0}
 .wk th,.wk td{white-space:nowrap}.wk td.wkcur{font-weight:700;border-left:2px solid #ffd84a;border-right:2px solid #ffd84a}.wk th.wkcur{background:#ffd84a;border-left:2px solid #ffd84a;border-right:2px solid #ffd84a}
 .wkd{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;text-align:right;line-height:1.25}.wkd:hover{text-decoration:underline}.wkd small{font-weight:500;color:var(--mut,#6b7280)}
 .wk td.wkc{cursor:pointer}.wk td.wkc:hover{outline:2px solid var(--ink,#111);outline-offset:-2px}
-.wk tr.wkgt td{color:#9a6700;background:#fff8e1;font-weight:600}.wk tr.wksec td{background:var(--soft,#f5f6f7);font-weight:700;font-size:13px;color:var(--mut,#6b7280);padding-top:14px}.wk tr.wkeq td{font-weight:800;border-top:2px solid var(--ink,#111)}.wk tr.wkgt small{font-weight:500}
+.wk tr.wkgt td{color:#9a6700;background:#fff8e1;font-weight:600}
+.wk small.wkn{display:block;font-size:11px;font-weight:500;color:var(--mut,#6b7280);line-height:1.1;margin-top:2px}
+.wk tr.wknh td{font-weight:800;background:#f3f6fb;border-top:1px solid var(--line)}
+.wk tr.wktt td{padding-top:6px;padding-bottom:6px}.wk tr.wktt td:first-child{padding-left:22px;color:var(--mut,#6b7280);font-weight:600}
+.ttb{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid #f2b8b5;color:var(--bad);background:#fff;white-space:nowrap}
+.ttb:hover{background:#fdeceb}.ttb.on{border-color:#bfe5cd;background:#e8f6ee;color:var(--ok)}.ttb.on:hover{background:#d6efdf}.wk tr.wksec td{background:var(--soft,#f5f6f7);font-weight:700;font-size:13px;color:var(--mut,#6b7280);padding-top:14px}.wk tr.wkeq td{font-weight:800;border-top:2px solid var(--ink,#111)}.wk tr.wkgt small{font-weight:500}
 .wkbar td{border-bottom:0;padding-top:6px}.wkb{height:46px;display:flex;align-items:flex-end;justify-content:flex-end}.wkb i{display:block;width:46%;margin-left:auto;background:var(--ink,#111);border-radius:4px 4px 0 0;opacity:.8}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:16px;border-top:6px solid var(--gc,var(--ink))}
@@ -187,7 +192,13 @@ function parseNote(note,ngay){
 const API='https://script.google.com/macros/s/AKfycbybjcT0-eqKTicyagATE_QD_wx4zZ4ADIB8QXM97Ap403zzlxUT6tpNFbyv-yCWA166Jw/exec';
 const days={};let db=null,subs=[],cur=iso(new Date()),tab='tq',mhG='ALL',writing={},pend={};
 let cat=[],catW=0,catP=0,dmQ='';
-let CHOT={};
+let CHOT={},TTN={};
+try{if(!API)TTN=JSON.parse(localStorage.getItem('nhaphang-tt')||'{}')}catch(e){}
+async function setTTN(d,on){
+  if(API){try{await call('ttNgay',{ngay:d,on})}catch(e){return}}
+  if(on)TTN[d]={nguoi:me?(me.ten||me.user):'',luc:Date.now()};else delete TTN[d];
+  if(!API){if(db){try{await db.doc('thanh/toan').set({tt:TTN})}catch(e){}}else{try{localStorage.setItem('nhaphang-tt',JSON.stringify(TTN))}catch(e){}}}
+  toast((on?'Đã đánh dấu đã thanh toán ':'Đã chuyển về chưa thanh toán ')+wd(d)+' '+dmy(d));if(tab==='tq')render()}
 let KHOA={},THANG=null;
 try{if(!API)KHOA=JSON.parse(localStorage.getItem('nhaphang-khoa')||'{}')}catch(e){}
 const isKhoa=t=>!!KHOA[t];
@@ -315,6 +326,7 @@ async function loadApi(quiet){
     for(const d in j.data.bth)D(d).bth=j.data.bth[d];
     for(let d=from;d<=to;d=addD(d,1))delete CHOT[d];Object.assign(CHOT,j.data.chot||{});
     if(j.data.khoa){KHOA={};for(const t of j.data.khoa)KHOA[t]={}}
+    if(j.data.tt)TTN=j.data.tt;
     if(j.data.ghim!==undefined&&setGhimVal(j.data.ghim)){loadApi(quiet);return}
     if(j.data.bg){for(const t in j.data.bg){BG[t]=j.data.bg[t].length?j.data.bg[t]:undefined;BGL[t]=2}bgThangs=j.data.bgThangs||bgThangs}
     cat=j.data.danhmuc.sort((a,b)=>String(a.ten).localeCompare(String(b.ten)));fillDL();
@@ -467,7 +479,7 @@ function weekHTML(){
   const S=ds.map(d=>stats(d)),C=i=>ds[i]===cur?' wkcur':'',Z='<span class="note">–</span>';
   const G=[...GROUPS];if(S.some(s=>s[''].nhap||s[''].dung))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
   const ck=(g,d,k)=>` data-wkc="${g}|${d}|${k}" title="Bấm để xem chi tiết"`;
-  const line=(lab,vals,cls,k,opt={})=>{const T=vals.reduce((a,b)=>a+b,0);return `<tr class="${cls||''}"><td>${lab}</td>${vals.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck('ALL',ds[i],k):''}>${x?(opt.sign||'')+fm(x)+(opt.n?`<br><small class="note">${opt.n[i]} HĐ</small>`:''):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck('ALL','W',k):''}>${T?(opt.sign||'')+fm(T):'–'}</td></tr>`};
+  const line=(lab,vals,cls,k,opt={})=>{const T=vals.reduce((a,b)=>a+b,0),TN=opt.n?opt.n.reduce((a,b)=>a+b,0):0;return `<tr class="${cls||''}"><td>${lab}</td>${vals.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck('ALL',ds[i],k):''}>${x?(opt.sign||'')+fm(x)+(opt.n?`<small class="wkn">${opt.n[i]} HĐ</small>`:''):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck('ALL','W',k):''}>${T?(opt.sign||'')+fm(T)+(opt.n?`<small class="wkn">${TN} HĐ</small>`:''):'–'}</td></tr>`};
   let h=`<h2 style="margin-top:28px">Báo cáo tuần ${dmy(mon)} – ${dmy(sun)}/${sun.slice(0,4)}</h2>
   <div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="wkprev">‹ Tuần trước</button><button class="btn sm" data-a="wknext">Tuần sau ›</button>
   <span class="sp"></span><span class="note">Tiền dùng theo ngày dùng thật, phần dưới đối chiếu với tiền nhập. <b>Bấm vào số tiền để xem chi tiết</b>, bấm vào ngày để mở ngày đó.</span></div>
@@ -477,9 +489,11 @@ function weekHTML(){
   const V=S.map(s=>s.ALL.dung),T=V.reduce((a,b)=>a+b,0),mx=Math.max(...V,1),nd=V.filter(x=>x).length;
   h+=line('Tổng dùng',V,'tot','dung');
   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Đối chiếu với tiền nhập theo hóa đơn</td></tr>`;
-  h+=line('Tiền nhập theo hóa đơn',S.map(s=>s.ALL.nhap),'','nhap',{n:S.map(s=>s.ALL.nhapN)});
-  h+=line('− Giao trước<br><small class="note">hàng dùng cho hôm sau</small>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−',n:S.map(s=>s.ALL.giaoTruocN)});
-  h+=line('+ Nhận giao trước<br><small class="note">từ hôm trước, dùng hôm nay</small>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+',n:S.map(s=>s.ALL.nhanTruocN)});
+  h+=line('Tiền nhập theo hóa đơn',S.map(s=>s.ALL.nhap),'wknh','nhap',{n:S.map(s=>s.ALL.nhapN)});
+  {const has=ds.map((d,i)=>S[i].ALL.nhap>0),nd=has.filter(Boolean).length,ok=ds.filter((d,i)=>has[i]&&TTN[d]).length;
+   h+=`<tr class="wktt"><td>Thanh toán</td>${ds.map((d,i)=>`<td class="n${C(i)}">${has[i]?`<button class="ttb${TTN[d]?' on':''}" data-ttd="${d}" title="${TTN[d]?esc('Đánh dấu bởi '+(TTN[d].nguoi||'')+(TTN[d].luc?' lúc '+fmTime(TTN[d].luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${TTN[d]?'✓ Đã TT':'Chưa TT'}</button>`:Z}</td>`).join('')}<td class="n">${nd?`<span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span>`:'–'}</td></tr>`}
+  h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
+  h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'});
   h+=line('= Tổng dùng',V,'wkeq','dung');
   h+=`<tr class="wkbar"><td class="note">Biểu đồ tiền dùng</td>${V.map((x,i)=>`<td class="${C(i).trim()}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
   h+='</tbody></table></div>';
@@ -841,6 +855,7 @@ document.addEventListener('click',ev=>{
   const t=ev.target.closest('button,tr[data-edit]');if(!t)return;
   if(t.dataset.t){tab=t.dataset.t;if(tab==='tk')$('#s-tk').innerHTML='';if(tab==='th')THANG=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+tab));try{location.hash=tab}catch(e){}render();return}
   if(t.dataset.wkday){cur=t.dataset.wkday;subscribe();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(t.dataset.ttd){t.disabled=true;setTTN(t.dataset.ttd,!TTN[t.dataset.ttd]);return}
   if(t.dataset.go){document.querySelector(`#tabs [data-t=${t.dataset.go}]`).click();return}
   if(t.dataset.g){mhG=t.dataset.g;render();return}
   if(t.dataset.edit!=null){openEd(+t.dataset.edit);return}
@@ -916,7 +931,7 @@ render();
   if(API){if(token)startApi();else showLogin();return}
   try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
   if(!db){try{bgThangs=JSON.parse(localStorage.getItem('nhaphang-bgl')||'[]')}catch(e){}try{cat=JSON.parse(localStorage.getItem('nhaphang-dm')||'[]')}catch(e){}fillDL();lsLoad();$('#status').textContent='Đang lưu trên trình duyệt này (chưa kết nối kho trực tuyến)';render();return}
-  db.doc('thang/khoa').get().then(s=>{if(s.exists){KHOA=s.data().khoa||{};if(setGhimVal(s.data().ghim||'')){subscribe();return}render()}}).catch(()=>{});
+  db.doc('thang/khoa').get().then(s=>{if(s.exists){KHOA=s.data().khoa||{};db.doc('thanh/toan').get().then(x=>{if(x.exists){TTN=x.data().tt||{};render()}}).catch(()=>{});if(setGhimVal(s.data().ghim||'')){subscribe();return}render()}}).catch(()=>{});
   db.doc('banggia/_list').get().then(s=>{if(s.exists){bgThangs=s.data().thangs||[];if(tab==='bg')render()}}).catch(()=>{});
   db.doc('danhmuc/hang').onSnapshot(s=>{if(catW)return;cat=s.exists?JSON.parse(JSON.stringify(s.data().items||[])):[];fillDL();if(tab==='dm')dmRows()},()=>{});
   subscribe();

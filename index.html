@@ -648,12 +648,52 @@ function rBG(){
   if(!bgSel)bgSel=thang(cur);const t=bgSel,L=BG[t];if(L===undefined)ensureBG(t);
   const opts=[...new Set([...bgThangs,thang(cur),t])].filter(Boolean).sort().reverse();
   let h=`<p class="lead">Nạp file báo giá MM hằng tháng (Excel). Khi nhập hóa đơn, món nào có đơn giá khác bảng giá của tháng đó sẽ được đánh dấu và báo ngay.</p>
-  <div class="bar"><select class="in" id="bgM" style="max-width:170px">${opts.map(o=>`<option value="${o}" ${o===t?'selected':''}>Tháng ${tLabel(o)}</option>`).join('')}</select><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)" ${isKhoa(t)?'hidden':''}>Nạp file báo giá<input type="file" id="bgx" accept=".xlsx" hidden></label><span class="sp"></span><span class="note">${L&&L.length?L.length+' món':''}</span></div>`;
+  <div class="bar"><select class="in" id="bgM" style="max-width:170px">${opts.map(o=>`<option value="${o}" ${o===t?'selected':''}>Tháng ${tLabel(o)}</option>`).join('')}</select><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)" ${isKhoa(t)?'hidden':''}>Nạp file báo giá<input type="file" id="bgx" accept=".xlsx" hidden></label><button class="btn" data-a="cmpopen">⇄ So sánh giá</button><span class="sp"></span><span class="note">${L&&L.length?L.length+' món':''}</span></div>`;
   if(!L){$('#s-bg').innerHTML=h+(BGL[t]===1?'<div class="empty">Đang tải…</div>':`<div class="empty">Chưa có bảng giá tháng ${tLabel(t)}. Bấm "Nạp file báo giá" để chọn file Excel.</div>`);return}
   h+=`<h2>Món đã nhập khác bảng giá · tháng ${tLabel(t)}</h2><div id="lgBox"></div>`;
   h+=`<h2>Bảng giá tháng ${tLabel(t)}</h2><div class="bar"><input class="in" id="bgQ" placeholder="Tìm mã, tên hàng hoặc tên gọi…" style="max-width:340px" value="${esc(bgQ)}">${isKhoa(t)?'<span class="tag">🔒 Tháng đã khóa – chỉ xem</span>':'<button class="btn sm" data-a="bgadd">+ Thêm món</button>'}<span class="sp"></span><span class="note" id="bgN"></span></div><div class="scroll"><table class="stack it"><thead><tr><th>Mã</th><th>Tên gọi</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Giá tháng trước</th><th class="n">Giá chưa VAT</th><th class="n">Thuế</th><th class="n">Giá có VAT</th><th class="n">So tháng trước</th><th></th></tr></thead><tbody id="bgBody"></tbody></table></div><p class="note">Bấm vào ô để sửa giá, thuế, tên gọi… rồi nhấn Enter hoặc bấm ra ngoài là tự lưu.</p>`;
   $('#s-bg').innerHTML=h;bgRows();lgRender(t);if(isKhoa(t)){$('#s-bg').querySelectorAll('#bgBody input').forEach(i=>i.disabled=true);$('#s-bg').querySelectorAll('[data-a=bgadd],[data-bgdel]').forEach(b=>b.hidden=true)}
 }
+// ---- so sánh giá giữa 2 tháng ----
+let CMP=null;const PREV='_truoc';
+async function bgGet(t){if(BG[t]!==undefined&&BGL[t]===2)return BG[t]||[];if(!BGL[t])ensureBG(t);for(let i=0;i<100&&BGL[t]!==2;i++)await new Promise(r=>setTimeout(r,150));return BG[t]||[]}
+function cmpDlg(){const ms=[...new Set([...bgThangs,bgSel].filter(Boolean))].sort();const b=bgSel&&ms.includes(bgSel)?bgSel:ms[ms.length-1];const i=ms.indexOf(b);
+  CMP={a:i>0?ms[i-1]:PREV,b,f:'chg',q:'',ms};cmpOpen()}
+async function cmpOpen(){const {a,b,ms}=CMP,opt=(v,sel,prev)=>(prev?`<option value="${PREV}" ${sel===PREV?'selected':''}>Giá tháng trước (ghi trong file T${tLabel(b)})</option>`:'')+ms.map(m=>`<option value="${m}" ${m===sel?'selected':''}>Tháng ${tLabel(m)}</option>`).join('');
+  $('#dlg').innerHTML=`<div class="dh"><h3>So sánh bảng giá</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
+  <div class="db"><div class="bar" style="flex-wrap:wrap;gap:8px"><select class="in" id="cmpA" style="max-width:330px">${opt(0,a,1)}</select><b>→</b><select class="in" id="cmpB" style="max-width:170px">${opt(0,b,0)}</select><span class="sp"></span><button class="btn sm" data-a="cmpcopy">Sao chép ra Excel</button></div>
+  <div id="cmpBody"><div class="empty">Đang tải bảng giá…</div></div></div>
+  <div class="df"><span class="note">So theo giá chưa VAT. Tăng giá màu đỏ, giảm giá màu xanh.</span><span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>`;
+  if(!$('#dlg').open)$('#dlg').showModal();
+  $('#cmpA').onchange=e=>{CMP.a=e.target.value;cmpCalc()};$('#cmpB').onchange=e=>{CMP.b=e.target.value;cmpOpen()};
+  await cmpCalc()}
+async function cmpCalc(){const {a,b}=CMP;const LB=await bgGet(b);let LA;
+  if(a===PREV)LA=LB.filter(x=>x.dgTruoc!=null&&x.dgTruoc!=='').map(x=>({...x,dg:+x.dgTruoc}));else LA=await bgGet(a);
+  const k=x=>x.ma+'|'+String(x.dienGiai||'').trim().toUpperCase(),mA={},mAm={};for(const x of LA){if(!x.ma||x._new)continue;mA[k(x)]=x;(mAm[x.ma]=mAm[x.ma]||[]).push(x)}
+  const used=new Set(),R=[];
+  for(const y of LB){if(!y.ma||y._new)continue;let x=mA[k(y)];if(!x||used.has(x)){x=(mAm[y.ma]||[]).find(z=>!used.has(z))}
+    if(x){used.add(x);const d=(+y.dg||0)-(+x.dg||0);R.push({ma:y.ma,ten:y.ten,dvt:y.dvt,dgi:y.dienGiai||'',a:+x.dg||0,b:+y.dg||0,d,p:x.dg?d/x.dg*100:0,s:Math.abs(d)<=0.5?'eq':d>0?'up':'down'})}
+    else R.push({ma:y.ma,ten:y.ten,dvt:y.dvt,dgi:y.dienGiai||'',a:null,b:+y.dg||0,d:0,p:0,s:'new'})}
+  if(a!==PREV)for(const x of LA)if(x.ma&&!x._new&&!used.has(x))R.push({ma:x.ma,ten:x.ten,dvt:x.dvt,dgi:x.dienGiai||'',a:+x.dg||0,b:null,d:0,p:0,s:'gone'});
+  CMP.R=R;cmpRender()}
+function cmpRender(){const {R,a,b}=CMP;if(!$('#cmpBody'))return;
+  const n=s=>R.filter(r=>s==='chg'?(r.s==='up'||r.s==='down'):r.s===s).length,LA=a===PREV?'Tháng trước':'T'+tLabel(a),LB='T'+tLabel(b);
+  if(!R.length){$('#cmpBody').innerHTML=`<div class="empty">${a===PREV?'File báo giá tháng '+tLabel(b)+' không có cột giá tháng trước.':'Chưa có bảng giá để so.'}</div>`;return}
+  const up=R.filter(r=>r.s==='up'),dn=R.filter(r=>r.s==='down'),avg=L=>L.length?L.reduce((s,r)=>s+r.p,0)/L.length:0;
+  const chip=(s,lab,cls)=>`<button class="btn sm${CMP.f===s?' pri':''}" data-a="cmpf" data-f="${s}">${lab} <b class="${CMP.f===s?'':cls}">${s==='all'?R.length:n(s)}</b></button>`;
+  let h=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:6px 0 12px">
+    <div class="card" style="--gc:var(--bad);padding:12px"><div class="note">Tăng giá</div><div class="up" style="font-size:26px;font-weight:800">${up.length}</div><div class="note">TB +${avg(up).toFixed(1)}%</div></div>
+    <div class="card" style="--gc:var(--ok);padding:12px"><div class="note">Giảm giá</div><div class="down" style="font-size:26px;font-weight:800">${dn.length}</div><div class="note">TB ${avg(dn).toFixed(1)}%</div></div>
+    <div class="card" style="--gc:#8a949e;padding:12px"><div class="note">Không đổi</div><div style="font-size:26px;font-weight:800">${n('eq')}</div></div>
+    <div class="card" style="--gc:var(--c1);padding:12px"><div class="note">Món mới ở ${LB}</div><div style="font-size:26px;font-weight:800">${n('new')}</div></div>
+    ${a===PREV?'':`<div class="card" style="--gc:var(--warn);padding:12px"><div class="note">Không còn ở ${LB}</div><div style="font-size:26px;font-weight:800">${n('gone')}</div></div>`}</div>
+  <div class="bar" style="flex-wrap:wrap;gap:6px">${chip('chg','Có đổi giá','')}${chip('up','Tăng','up')}${chip('down','Giảm','down')}${chip('eq','Không đổi','')}${chip('new','Món mới','')}${a===PREV?'':chip('gone','Không còn','')}${chip('all','Tất cả','')}<input class="in" id="cmpQ" placeholder="Tìm mã, tên…" style="max-width:220px;margin-left:auto" value="${esc(CMP.q)}"></div>
+  <div class="scroll" style="max-height:52vh"><table class="it" id="cmpT"><thead><tr><th>Mã</th><th>Tên hàng</th><th>Tên gọi</th><th>ĐVT</th><th class="n">Giá ${esc(LA)}</th><th class="n">Giá ${esc(LB)}</th><th class="n">Chênh</th><th class="n">%</th></tr></thead><tbody id="cmpRows"></tbody></table></div>`;
+  $('#cmpBody').innerHTML=h;$('#cmpQ').oninput=e=>{CMP.q=e.target.value;cmpRows()};cmpRows()}
+function cmpRows(){const q=CMP.q.trim().toUpperCase(),f=CMP.f,ord={up:0,down:1,new:2,gone:3,eq:4};
+  const L=CMP.R.filter(r=>(f==='all'||(f==='chg'?(r.s==='up'||r.s==='down'):r.s===f))&&(!q||r.ma.includes(q)||String(r.ten).toUpperCase().includes(q)||String(r.dgi).toUpperCase().includes(q)))
+    .sort((x,y)=>ord[x.s]-ord[y.s]||Math.abs(y.p)-Math.abs(x.p)||String(x.ten).localeCompare(String(y.ten)));
+  $('#cmpRows').innerHTML=L.map(r=>`<tr><td>${esc(r.ma)}</td><td>${esc(r.ten)}</td><td class="note">${esc(r.dgi)}</td><td>${esc(r.dvt)}</td><td class="n">${r.a==null?'<span class="note">–</span>':fm(r.a)}</td><td class="n"><b>${r.b==null?'<span class="note">–</span>':fm(r.b)}</b></td><td class="n ${r.s==='up'?'up':r.s==='down'?'down':''}">${r.s==='up'||r.s==='down'?(r.d>0?'+':'')+fm(r.d):r.s==='new'?'<span class="tag">mới</span>':r.s==='gone'?'<span class="tag warn">không còn</span>':''}</td><td class="n ${r.s==='up'?'up':r.s==='down'?'down':''}">${r.s==='up'||r.s==='down'?(r.p>0?'+':'')+r.p.toFixed(1)+'%':''}</td></tr>`).join('')||'<tr><td colspan="8" class="note" style="text-align:center;padding:18px">Không có món nào.</td></tr>'}
 function bgCalc(x){const d=x.dgTruoc!=null?x.dg-x.dgTruoc:0;return{vat:fm(x.dg*(1+(+x.thue||0)/100)),cl:d?(d>0?'+':'')+fm(d):'',cls:'n '+(d>0?'up':d<0?'down':'')}}
 function bgRows(){const L=BG[bgSel]||[],q=bgQ.trim().toUpperCase();const F=L.map((x,i)=>({x,i})).filter(({x})=>x._new||!q||x.ma.includes(q)||String(x.ten).toUpperCase().includes(q)||String(x.dienGiai).toUpperCase().includes(q));
   $('#bgN').textContent=F.length+' / '+L.length+' món';
@@ -817,6 +857,9 @@ document.addEventListener('click',ev=>{
     ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);edI=edIdx();const H=D(cur).hoadon,dup=H.findIndex((x,j)=>j!==edI&&key(x.so)!==edK&&key(x.so)===key(ed.so));
     if(dup>=0){toast('Số hóa đơn này đã có trong ngày');return}
     const old=edI>=0?H[edI]:null;if(edI>=0)H[edI]=ed;else H.push(ed);for(let j=H.length-1;j>=0;j--)if(H[j]!==ed&&(key(H[j].so)===key(ed.so)||(edK&&key(H[j].so)===edK)))H.splice(j,1);if(old&&API&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);const [nn,uu]=learn(ed.items);$('#dlg').close();render();const gl=giaLech(ed)||[];toast('Đã lưu hóa đơn '+pad(ed.so)+(gl.length?' · ⚠ '+gl.length+' món khác bảng giá':'')+(nn?' · thêm '+nn+' món vào danh mục':'')+(uu?' · cập nhật giá '+uu+' món':''))}
+  if(a==='cmpopen'){cmpDlg();return}
+  if(a==='cmpf'){CMP.f=t.dataset.f;cmpRender();return}
+  if(a==='cmpcopy'){const T=$('#cmpT');if(!T)return;const s=[...T.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()).join('\t')).join('\n');navigator.clipboard.writeText(s).then(()=>toast('Đã sao chép, dán vào Excel được'),()=>toast('Trình duyệt chặn sao chép'));return}
   if(a==='wkv'){wkV=t.dataset.v;wkDraw();return}
   if(a==='wkprev'||a==='wknext'){cur=addD(cur,a==='wkprev'?-7:7);subscribe();return}
   if(a==='dmup'){$('#dmf').click();return}

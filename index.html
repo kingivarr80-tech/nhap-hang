@@ -52,6 +52,7 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:cent
 .todoi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.todoi.lo{opacity:.72}.todoi .tx{display:flex;flex-direction:column;flex:1;min-width:0}
 .tg{font-size:11px;font-weight:700;border-radius:6px;padding:3px 8px;min-width:58px;text-align:center}.tg.kt{background:#eef2ff;color:#4f46e5}.tg.cho{background:#e6f6f3;color:#0f766e}.ttb.on{border-color:#bfe5cd;background:#e8f6ee;color:var(--ok)}.ttb.on:hover{background:#d6efdf}.wk tr.wksec td{background:var(--soft,#f5f6f7);font-weight:700;font-size:13px;color:var(--mut,#6b7280);padding-top:14px}.wk tr.wkeq td{font-weight:800;border-top:2px solid var(--ink,#111)}.wk tr.wkgt small{font-weight:500}
 .wkbar td{border-bottom:0;padding-top:6px}.wkb{height:46px;display:flex;align-items:flex-end;justify-content:flex-end}.wkb i{display:block;width:46%;margin-left:auto;background:var(--ink,#111);border-radius:4px 4px 0 0;opacity:.8}
+.bck{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:6px 0 18px}.bck>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.bck .note{font-size:12px}.bck b{display:block;font-size:22px;font-weight:800;margin-top:2px}.bck .hi b{background:var(--hi);color:var(--hiInk);display:inline-block;padding:0 6px;border-radius:6px}.bc td.wkc{cursor:pointer}.bc td.wkc:hover{outline:2px solid var(--ink,#111);outline-offset:-2px}.bc tr.tot td{font-weight:800;border-top:2px solid var(--ink,#111)}.bcbar{height:8px;border-radius:4px;background:var(--gc,#999);min-width:2px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
 .card{border:1px solid var(--line);border-radius:14px;padding:16px;border-top:6px solid var(--gc,var(--ink))}
 .card h3{margin:0 0 2px;font-size:18px;display:flex;justify-content:space-between;gap:8px}
@@ -135,6 +136,7 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
     <button data-t="mh">Theo mặt hàng</button>
     <button data-t="bth">Bảng tổng hợp</button>
     <button data-t="dc">Đối chiếu</button>
+    <button data-t="bc">Báo cáo tháng</button>
     <button data-t="dm">Danh mục hàng</button>
     <button data-t="bg">Bảng giá</button>
     <button data-t="th">Tháng</button>
@@ -149,6 +151,7 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
   <section class="sec" id="s-mh"></section>
   <section class="sec" id="s-bth"></section>
   <section class="sec" id="s-dc"></section>
+  <section class="sec" id="s-bc"></section>
   <section class="sec" id="s-dm"></section>
   <section class="sec" id="s-bg"></section>
   <section class="sec" id="s-th"></section>
@@ -357,8 +360,8 @@ async function loadApi(quiet){
     if(!(quiet&&$('#dlg').open))render();
   }catch(e){}
 }
-async function persistInvs(list){if(API){try{await call('putInvs',{list:list.map(h=>({...h,ngay:h.ngay||cur}))})}catch(e){}loadApi(1);return}[...new Set(list.map(h=>h.ngay||cur))].forEach(save)}
-async function persistDel(h){if(API){try{await call('delInv',{so:h.so})}catch(e){}loadApi(1);return}save(h.ngay||cur)}
+async function persistInvs(list){bcRe();if(API){try{await call('putInvs',{list:list.map(h=>({...h,ngay:h.ngay||cur}))})}catch(e){}loadApi(1);return}[...new Set(list.map(h=>h.ngay||cur))].forEach(save)}
+async function persistDel(h){bcRe();if(API){try{await call('delInv',{so:h.so})}catch(e){}loadApi(1);return}save(h.ngay||cur)}
 async function persistBTH(d){if(API){try{await call('putBTH',{ngay:d,list:D(d).bth})}catch(e){}loadApi(1);return}save(d)}
 function logout(msg){if(ktTok){try{fetch(KT_API,{method:'POST',body:JSON.stringify({fn:'dangXuat',args:[ktTok]})})}catch(e){}}token='';me=null;ktTok='';KTD=null;try{localStorage.removeItem('nh-token');localStorage.removeItem('nh-me');localStorage.removeItem('nh-kt')}catch(e){}showLogin(msg)}
 function showLogin(msg){
@@ -456,6 +459,7 @@ function render(){
   $('#day').value=cur;
   if(tab==='tk'){if(!$('#tkList'))rTK();return}
   if(tab==='th'){rTH();return}
+  if(tab==='bc'){rBC();return}
   ({tq:rTQ,hd:rHD,mh:rMH,bth:rBTH,dc:rDC,dm:rDM,bg:rBG})[tab]();
 }
 function gTag(k){return `<span class="tag g" style="--gc:${GC(k)}">${esc(GN(k))}</span>`}
@@ -573,6 +577,64 @@ function weekHTML(){
   h+=`<tr class="wkbar"><td class="note">Biểu đồ tiền dùng</td>${V.map((x,i)=>`<td class="${C(i).trim()}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
   h+='</tbody></table></div>';
   return h}
+// ---------- báo cáo chi phí tháng ----------
+let BCT='',BCD={},BCX={};
+async function bcLoad(t){BCD[t]='…';if(!API){BCD[t]=allInv();rBC();return}
+  try{const j=await call('load',{from:t+'-01',to:addD(nextT(t)+'-01',-1)});BCD[t]=j.data.hoadon||[];if(j.data.tt)TTN=j.data.tt}catch(e){BCD[t]=null}
+  if(tab==='bc')rBC()}
+function bcRe(){BCD={}}
+function rBC(){
+  if(!BCT)BCT=thang(cur);const t=BCT,L0=BCD[t];
+  let h=`<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="bcprev">‹ Tháng trước</button><h2 style="margin:0">Chi phí chợ tháng ${tLabel(t)}</h2><button class="btn sm" data-a="bcnext">Tháng sau ›</button><span class="sp"></span>${Array.isArray(L0)&&L0.length?'<button class="btn sm" data-a="bccopy">Sao chép bảng (dán vào Excel)</button><button class="btn sm" data-a="bcprint">In</button>':''}<button class="btn sm" data-a="bcre">Tải lại</button></div>`;
+  if(L0===undefined)bcLoad(t);
+  if(!Array.isArray(BCD[t])){$('#s-bc').innerHTML=h+(BCD[t]===null?'<div class="empty">Không tải được dữ liệu tháng. Bấm “Tải lại”.</div>':'<div class="empty">Đang tải dữ liệu tháng '+tLabel(t)+'…</div>');return}
+  const A=BCD[t],U=A.filter(x=>thang(x.dungNgay||x.ngay)===t),N=A.filter(x=>thang(x.ngay)===t);
+  if(!U.length&&!N.length){$('#s-bc').innerHTML=h+'<div class="empty">Tháng '+tLabel(t)+' chưa có hóa đơn nào.</div>';return}
+  BCX={U,N};
+  const sum=L=>L.reduce((a,x)=>a+amt(x),0),T=sum(U),dd=[...new Set(U.map(x=>x.dungNgay||x.ngay))].sort(),TN=sum(N);
+  const G=[...GROUPS];if(U.some(x=>!x.nhom))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
+  const KS=NCC.map(x=>x.k).filter(k=>A.some(x=>NK(x)===k));for(const x of A)if(!KS.includes(NK(x)))KS.push(NK(x));const multi=KS.length>1||KS[0]!=='MM';
+  // thanh toán theo ngày nhập + NCC
+  const P={};for(const x of N){const q=NKEY(x.ngay,NK(x)),o=P[q]||(P[q]={k:NK(x),d:x.ngay,v:0});o.v+=amt(x)}
+  const paid=Object.values(P).filter(o=>TTN[NKEY(o.d,o.k)]),PV=paid.reduce((a,o)=>a+o.v,0);
+  const cell=(v,spec,extra)=>`<td class="n${v?' wkc':''}"${v?` data-bcc="${spec}"`:''}${extra||''}>${v?fm(v):'<span class="note">–</span>'}</td>`;
+  h+=`<div class="bck"><div class="hi"><span class="note">Tổng chi phí (theo ngày dùng)</span><b>${fm(T)}</b></div><div><span class="note">Số hóa đơn</span><b>${U.length}</b></div><div><span class="note">Số ngày có chi</span><b>${dd.length}</b></div><div><span class="note">Trung bình mỗi ngày</span><b>${dd.length?fm(T/dd.length):0}</b></div><div><span class="note">Tiền nhập theo ngày hóa đơn</span><b>${fm(TN)}</b></div><div><span class="note">Đã thanh toán / chưa</span><b><span style="color:var(--ok)">${fm(PV)}</span> <small class="note">/ ${fm(TN-PV)}</small></b></div></div>`;
+  // 1. theo nhóm
+  h+=`<h2>Chi phí theo nhóm${multi?' và nhà cung cấp':''}</h2><div class="scroll"><table class="stack bc" id="bcG"><thead><tr><th>Nhóm</th>${multi?KS.map(k=>`<th class="n">${esc(NN(k))}</th>`).join(''):''}<th class="n">Tổng chi phí</th><th class="n">Số HĐ</th><th class="n">%</th><th style="width:22%"></th></tr></thead><tbody>`;
+  const mx=Math.max(1,...G.map(g=>sum(U.filter(x=>(x.nhom||'')===g.k))));
+  for(const g of G){const L=U.filter(x=>(x.nhom||'')===g.k),v=sum(L);if(!v&&!L.length)continue;
+    h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${multi?KS.map(k=>cell(sum(L.filter(x=>NK(x)===k)),g.k+'|'+k)).join(''):''}${cell(v,g.k+'|',' style="font-weight:800"')}<td class="n">${L.length}</td><td class="n">${T?(v/T*100).toFixed(1):0}</td><td><div class="bcbar" style="--gc:${g.c};width:${Math.round(v/mx*100)}%"></div></td></tr>`}
+  h+=`<tr class="tot"><td>Tổng cộng</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'ALL|'+k)).join(''):''}${cell(T,'ALL|')}<td class="n">${U.length}</td><td class="n">100</td><td></td></tr></tbody></table></div>`;
+  // 2. theo ngày
+  h+=`<h2>Chi phí từng ngày</h2><div class="scroll"><table class="stack bc" id="bcD"><thead><tr><th>Ngày dùng</th>${G.map(g=>`<th class="n">${esc(g.n)}</th>`).join('')}<th class="n">Tổng</th></tr></thead><tbody>`;
+  for(const d of dd){const L=U.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${G.map(g=>cell(sum(L.filter(x=>(x.nhom||'')===g.k)),g.k+'||'+d)).join('')}${cell(sum(L),'ALL||'+d,' style="font-weight:800"')}</tr>`}
+  h+=`<tr class="tot"><td>Cả tháng</td>${G.map(g=>cell(sum(U.filter(x=>(x.nhom||'')===g.k)),g.k+'|')).join('')}${cell(T,'ALL|')}</tr></tbody></table></div>`;
+  // 3. thanh toán theo NCC
+  h+=`<h2>Thanh toán theo nhà cung cấp</h2><p class="lead">Tính theo ngày trên hóa đơn (ngày nhập hàng), vì nhà cung cấp tính tiền theo ngày giao.</p><div class="scroll"><table class="stack bc" id="bcP"><thead><tr><th>Nhà cung cấp</th><th class="n">Tiền nhập</th><th class="n">Đã thanh toán</th><th class="n">Chưa thanh toán</th><th>Ngày chưa thanh toán</th></tr></thead><tbody>`;
+  for(const k of KS){const O=Object.values(P).filter(o=>o.k===k);if(!O.length)continue;const v=O.reduce((a,o)=>a+o.v,0),pv=O.filter(o=>TTN[NKEY(o.d,k)]).reduce((a,o)=>a+o.v,0),un=O.filter(o=>!TTN[NKEY(o.d,k)]).sort((a,b)=>a.d<b.d?-1:1);
+    h+=`<tr><td>${nTag(k)}${esc(NN(k))}</td>${cell(v,'ALL|'+k+'||n')}<td class="n" style="color:var(--ok)">${pv?fm(pv):'–'}</td><td class="n">${v-pv?'<b>'+fm(v-pv)+'</b>':'<span class="tag ok">Đã đủ</span>'}</td><td class="note">${un.map(o=>dmy(o.d)).join(', ')}</td></tr>`}
+  h+=`<tr class="tot"><td>Tổng</td><td class="n">${fm(TN)}</td><td class="n">${fm(PV)}</td><td class="n">${fm(TN-PV)}</td><td></td></tr></tbody></table></div>`;
+  if(Math.abs(TN-T)>1)h+=`<p class="note">Tiền nhập khác tổng chi phí ${fm(Math.abs(TN-T))} vì có hàng giao trước qua ranh giới tháng (nhập tháng này dùng tháng sau hoặc ngược lại).</p>`;
+  // 4. mặt hàng
+  const m={};for(const x of U)for(const it of x.items||[]){const o=m[it.ma+'|'+it.ten]||(m[it.ma+'|'+it.ten]={ma:it.ma,ten:it.ten,dvt:it.dvt,sl:0,tt:0,n:0});o.sl+=+it.sl||0;o.tt+=+it.tt||0;o.n++}
+  const R=Object.values(m).sort((a,b)=>b.tt-a.tt),TT=R.reduce((a,o)=>a+o.tt,0);
+  if(R.length){h+=`<h2>Mặt hàng chi nhiều nhất <span class="note">${R.length} mặt hàng</span></h2><div class="scroll"><table class="stack bc" id="bcM"><thead><tr><th class="n">#</th><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Tổng SL</th><th class="n">Số lần mua</th><th class="n">Thành tiền</th><th class="n">%</th></tr></thead><tbody>`;
+    R.slice(0,BCX.all?R.length:20).forEach((o,i)=>{h+=`<tr><td class="n note">${i+1}</td><td>${esc(o.ma)}</td><td>${esc(o.ten)}</td><td>${esc(o.dvt||'')}</td><td class="n">${fq(o.sl)}</td><td class="n">${o.n}</td><td class="n"><b>${fm(o.tt)}</b></td><td class="n note">${TT?(o.tt/TT*100).toFixed(1):0}</td></tr>`});
+    h+=`</tbody></table></div>${R.length>20?`<div class="bar"><button class="btn sm" data-a="bcall">${BCX.all?'Thu gọn (20 món)':'Xem tất cả '+R.length+' mặt hàng'}</button></div>`:''}`}
+  h+='<p class="note">Chi phí tính theo <b>ngày dùng</b> (hàng giao trước tính vào ngày được dùng). Bấm vào số tiền để xem từng hóa đơn, bấm vào ngày để mở ngày đó.</p>';
+  const all=BCX.all;$('#s-bc').innerHTML=h;BCX.all=all;
+}
+function bcDlg(spec){const [g,k,d,n]=spec.split('|');const L=(n?BCX.N:BCX.U).filter(x=>(g==='ALL'||(x.nhom||'')===g)&&(!k||NK(x)===k)&&(!d||(x.dungNgay||x.ngay)===d));
+  WKX={g:'ALL',d:'W',k:n?'nhap':'dung',L,t:(n?'Tiền nhập':'Chi phí')+(k?' · '+NN(k):'')+' · '+(g==='ALL'?'Tất cả nhóm':g?GN(g):'Chưa chọn nhóm')+' · '+(d?wd(d)+' '+dmy(d)+'/'+d.slice(0,4):'tháng '+tLabel(BCT))};wkDraw()}
+function bcTSV(){return ['bcG','bcD','bcP','bcM'].map(id=>{const tb=document.getElementById(id);if(!tb)return'';return [...tb.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')}).filter(Boolean).join('\n\n')}
+document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]');if(c){bcDlg(c.dataset.bcc);return}
+  const b=ev.target.closest('[data-bcday]');if(b){cur=b.dataset.bcday;document.querySelector('#tabs [data-t=tq]').click();subscribe();return}
+  const a=ev.target.closest('[data-a^="bc"]');if(!a)return;const k=a.dataset.a;
+  if(k==='bcprev'||k==='bcnext'){const y=+BCT.slice(0,4),mo=+BCT.slice(5,7);BCT=k==='bcnext'?nextT(BCT):(mo===1?(y-1)+'-12':y+'-'+String(mo-1).padStart(2,'0'));BCX.all=0;rBC()}
+  if(k==='bcre'){delete BCD[BCT];rBC()}
+  if(k==='bcall'){BCX.all=!BCX.all;rBC()}
+  if(k==='bcprint')window.print();
+  if(k==='bccopy'){const s='Chi phí chợ tháng '+tLabel(BCT)+'\n\n'+bcTSV();(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('Đã sao chép, dán vào Excel là được')).catch(()=>{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Đã sao chép')})}});
 let WKD=[],WKX=null,wkV='hd';
 const WKK={dung:'Tiền dùng',nhap:'Tiền nhập theo hóa đơn',giao:'Giao trước (hàng dùng cho hôm sau)',nhan:'Nhận giao trước (từ hôm trước)'};
 function wkList(g,d,k,nc){const days=d==='W'?WKD:[d];
@@ -580,7 +642,7 @@ function wkList(g,d,k,nc){const days=d==='W'?WKD:[d];
     return days.some(x=>k==='dung'?u===x:k==='nhap'?n===x:k==='giao'?(n===x&&u>x):(u===x&&n<x))})
   .sort((a,b)=>(a.dungNgay||a.ngay).localeCompare(b.dungNgay||b.ngay)||a.ngay.localeCompare(b.ngay)||(a.nhom||'').localeCompare(b.nhom||'')||String(a.so).localeCompare(String(b.so)))}
 function wkDlg(g,d,k,nc){WKX={g,d,k,nc};wkDraw()}
-function wkDraw(){const {g,d,k,nc}=WKX,L=wkList(g,d,k,nc),T=L.reduce((a,h)=>a+amt(h),0);
+function wkDraw(){const {g,d,k,nc}=WKX,L=WKX.L||wkList(g,d,k,nc),T=L.reduce((a,h)=>a+amt(h),0);
   const gn=g==='ALL'?'Tất cả nhóm':g?GN(g):'Chưa chọn nhóm',dn=d==='W'?'cả tuần '+dmy(WKD[0])+' – '+dmy(WKD[6]):wd(d)+' '+dmy(d)+'/'+d.slice(0,4);
   let b='';
   if(wkV==='hd'){
@@ -594,7 +656,7 @@ function wkDraw(){const {g,d,k,nc}=WKX,L=wkList(g,d,k,nc),T=L.reduce((a,h)=>a+am
     const R=Object.values(m).sort((a,b)=>b.tt-a.tt),TT=R.reduce((a,o)=>a+o.tt,0);
     b=`<div class="scroll" style="max-height:60vh"><table class="it"><thead><tr><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Tổng SL</th><th class="n">Đơn giá</th><th class="n">Số lần</th><th class="n">Thành tiền</th><th class="n">%</th></tr></thead><tbody>${R.map(o=>`<tr><td>${esc(o.ma)}</td><td>${esc(o.ten)}</td><td>${esc(o.dvt)}</td><td class="n">${fq(o.sl)}</td><td class="n">${fm(o.gmin)}${o.gmax-o.gmin>0.5?' – '+fm(o.gmax):''}</td><td class="n">${o.n}</td><td class="n"><b>${fm(o.tt)}</b></td><td class="n note">${TT?(o.tt/TT*100).toFixed(1):0}</td></tr>`).join('')}</tbody><tfoot><tr class="tot"><td colspan="6">Tổng ${R.length} mặt hàng</td><td class="n">${fm(TT)}</td><td></td></tr></tfoot></table></div>`;
   }
-  $('#dlg').innerHTML=`<div class="dh"><h3>${esc(WKK[k])}${nc?' · '+esc(NN(nc)):''} · ${esc(gn)} · ${esc(dn)}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
+  $('#dlg').innerHTML=`<div class="dh"><h3>${WKX.t?esc(WKX.t):esc(WKK[k])+(nc?' · '+esc(NN(nc)):'')+' · '+esc(gn)+' · '+esc(dn)}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
   <div class="db"><div class="bar" style="gap:6px;margin-bottom:10px"><button class="btn sm${wkV==='hd'?' pri':''}" data-a="wkv" data-v="hd">Theo hóa đơn</button><button class="btn sm${wkV==='mh'?' pri':''}" data-a="wkv" data-v="mh">Theo mặt hàng</button><span class="sp"></span><span class="big" style="font-size:22px">${fm(T)}</span></div>${L.length?b:'<div class="empty">Không có hóa đơn.</div>'}</div>
   <div class="df">${wkV==='hd'&&L.length?'<span class="note">Bấm vào một hóa đơn để xem từng món.</span>':''}<span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>`;
   $('#dlg').classList.add('wide');if(!$('#dlg').open)$('#dlg').showModal()}
@@ -942,7 +1004,7 @@ function textDlg(title,hint,onOk){
 // ---------- events ----------
 document.addEventListener('click',ev=>{
   const t=ev.target.closest('button,tr[data-edit]');if(!t)return;
-  if(t.dataset.t){tab=t.dataset.t;if(tab==='tk')$('#s-tk').innerHTML='';if(tab==='th')THANG=null;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+tab));try{location.hash=tab}catch(e){}render();return}
+  if(t.dataset.t){tab=t.dataset.t;if(tab==='tk')$('#s-tk').innerHTML='';if(tab==='th')THANG=null;if(tab==='bc')BCT=thang(cur);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+tab));try{location.hash=tab}catch(e){}render();return}
   if(t.dataset.wkday){cur=t.dataset.wkday;subscribe();window.scrollTo({top:0,behavior:'smooth'});return}
   if(t.dataset.ttd){t.disabled=true;setTTN(t.dataset.ttd,!TTN[t.dataset.ttd]);return}
   if(t.dataset.go){document.querySelector(`#tabs [data-t=${t.dataset.go}]`).click();return}

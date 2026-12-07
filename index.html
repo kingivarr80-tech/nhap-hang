@@ -927,9 +927,10 @@ function bthFromRows(rows){
   return{out,date};
 }
 function setBTH(list,date){
-  const d=date||cur;D(d).bth=list;persistBTH(d);
+  const d=date||cur,nk=new Set(list.map(b=>key(b.so)).filter(Boolean)),kept=(D(d).bth||[]).filter(b=>!key(b.so)||!nk.has(key(b.so)));
+  D(d).bth=[...kept,...list];persistBTH(d);
   if(d!==cur){cur=d;subscribe()}else render();
-  toast('Đã nạp '+list.length+' dòng bảng tổng hợp ngày '+dmy(d));
+  toast('Đã nạp '+list.length+' dòng bảng tổng hợp ngày '+dmy(d)+(kept.length?' · giữ nguyên '+kept.length+' dòng đã có':''));
 }
 function textDlg(title,hint,onOk){
   $('#dlg').innerHTML=`<div class="dh"><h3>${esc(title)}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div><div class="db"><p class="note">${hint}</p><textarea class="in" id="ta" placeholder="Dán vào đây…"></textarea></div><div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" id="taOk">Đọc dữ liệu</button></div>`;

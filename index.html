@@ -211,10 +211,10 @@ let cat=[],catW=0,catP=0,dmQ='',dmK='';
 let CHOT={},TTN={};
 try{if(!API)TTN=JSON.parse(localStorage.getItem('nhaphang-tt')||'{}')}catch(e){}
 async function setTTN(d,on){
-  if(API){try{await call('ttNgay',{ngay:d,on})}catch(e){return}}
-  if(on)TTN[d]={nguoi:me?(me.ten||me.user):'',luc:Date.now()};else delete TTN[d];
-  if(!API){if(db){try{await db.doc('thanh/toan').set({tt:TTN})}catch(e){}}else{try{localStorage.setItem('nhaphang-tt',JSON.stringify(TTN))}catch(e){}}}
-  {const[b0,gg]=d.split('@'),dd=NKS(b0),kk=b0.length>10?b0.slice(11):'MM',gn=gg?(gg==='X'?' · chưa chọn nhóm':' · '+GN(gg)):'';toast((on?'Đã đánh dấu đã thanh toán ':'Đã chuyển về chưa thanh toán ')+(kk==='MM'?'MM':NN(kk))+gn+' '+wd(dd)+' '+dmy(dd))}if(tab==='tq')render()}
+  const prev=TTN[d];if(on)TTN[d]={nguoi:me?(me.ten||me.user):'',luc:Date.now()};else delete TTN[d];
+  {const[b0,gg]=d.split('@'),dd=NKS(b0),kk=b0.length>10?b0.slice(11):'MM',gn=gg?(gg==='X'?' · chưa chọn nhóm':' · '+GN(gg)):'';toast((on?'Đã đánh dấu đã thanh toán ':'Đã chuyển về chưa thanh toán ')+(kk==='MM'?'MM':NN(kk))+gn+' '+wd(dd)+' '+dmy(dd))}if(tab==='tq')render();
+  if(API){try{await call('ttNgay',{ngay:d,on})}catch(e){if(prev)TTN[d]=prev;else delete TTN[d];toast('Chưa lưu được thanh toán, bấm lại giúp');if(tab==='tq')render()}return}
+  if(db){try{await db.doc('thanh/toan').set({tt:TTN})}catch(e){}}else{try{localStorage.setItem('nhaphang-tt',JSON.stringify(TTN))}catch(e){}}}
 let KHOA={},THANG=null;
 try{if(!API)KHOA=JSON.parse(localStorage.getItem('nhaphang-khoa')||'{}')}catch(e){}
 const isKhoa=t=>!!KHOA[t];

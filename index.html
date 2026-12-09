@@ -174,6 +174,7 @@ const GC=k=>(GROUPS.find(g=>g.k===k)||{c:'#8a949e'}).c;
 let NCC=[{k:'MM',n:'MM Mega Market'},{k:'TC',n:'Trái cây'},{k:'BM',n:'Bánh mì Sài Gòn'},{k:'GAS',n:'Tiền gas'}];
 try{const v=JSON.parse(localStorage.getItem('nh-ncc')||'null');if(Array.isArray(v)&&v.length)NCC=v}catch(e){}
 const NK=h=>(h&&h.ncc)||'MM',NN=k=>(NCC.find(x=>x.k===k)||{n:k}).n,NKEY=(d,k)=>k==='MM'?d:d+'|'+k,NKS=k=>String(k).slice(0,10);
+const TTK=(d,k,g)=>NKEY(d,k)+'@'+(g||'X'),isTT=(d,k,g)=>!!(TTN[NKEY(d,k)]||TTN[TTK(d,k,g)]);
 const nTag=k=>k&&k!=='MM'?`<span class="tag ncc">${esc(NN(k))}</span> `:'';
 const UNITS=['KY','HOP','GOI','LOC','CHAI','CAI','HU','LON','TUI','BICH','THUNG','KHAY','BO','CAY','HU','VI','CHUC','TRAI','NHUA'];
 const $=s=>document.querySelector(s);
@@ -213,7 +214,7 @@ async function setTTN(d,on){
   if(API){try{await call('ttNgay',{ngay:d,on})}catch(e){return}}
   if(on)TTN[d]={nguoi:me?(me.ten||me.user):'',luc:Date.now()};else delete TTN[d];
   if(!API){if(db){try{await db.doc('thanh/toan').set({tt:TTN})}catch(e){}}else{try{localStorage.setItem('nhaphang-tt',JSON.stringify(TTN))}catch(e){}}}
-  {const dd=NKS(d),kk=d.length>10?d.slice(11):'MM';toast((on?'Đã đánh dấu đã thanh toán ':'Đã chuyển về chưa thanh toán ')+(kk==='MM'?'MM':NN(kk))+' '+wd(dd)+' '+dmy(dd))}if(tab==='tq')render()}
+  {const[b0,gg]=d.split('@'),dd=NKS(b0),kk=b0.length>10?b0.slice(11):'MM',gn=gg?(gg==='X'?' · chưa chọn nhóm':' · '+GN(gg)):'';toast((on?'Đã đánh dấu đã thanh toán ':'Đã chuyển về chưa thanh toán ')+(kk==='MM'?'MM':NN(kk))+gn+' '+wd(dd)+' '+dmy(dd))}if(tab==='tq')render()}
 let KHOA={},THANG=null;
 try{if(!API)KHOA=JSON.parse(localStorage.getItem('nhaphang-khoa')||'{}')}catch(e){}
 const isKhoa=t=>!!KHOA[t];
@@ -505,7 +506,7 @@ function rTQ(){
 }
 
 function choNo(){const td=iso(new Date()),un=[],ln={};
-  for(const d of Object.keys(days).filter(d=>d<=td).sort()){const s=stats(d);for(const k in s.ALL.ncc){const v=s.ALL.ncc[k],q=NKEY(d,k);if(v>0&&!TTN[q]){if(DN[q])(ln[DN[q].ma]=ln[DN[q].ma]||[]).push(d);else un.push({d,k,q,v,n:s.ALL.nccN[k]})}}}
+  for(const d of Object.keys(days).filter(d=>d<=td).sort()){const s=stats(d);for(const k in s.ALL.ncc){const q=NKEY(d,k);if(s.ALL.ncc[k]>0&&!TTN[q]){let v=0,n=0;for(const g of [...GROUPS.map(x=>x.k),''])if((s[g].ncc[k]||0)>0&&!isTT(d,k,g)){v+=s[g].ncc[k];n+=s[g].nccN[k]}if(v>0){if(DN[q])(ln[DN[q].ma]=ln[DN[q].ma]||[]).push(d);else un.push({d,k,q,v,n})}}}}
   return{un,ln}}
 function todoHTML(){if(!API||!me)return '';const it=[];
   if(KTD){const m=KTD.me||{},uN=id=>((KTD.users||[]).find(u=>u.id===id)||{}).hoTen||'';
@@ -569,8 +570,13 @@ function weekHTML(){
   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Đối chiếu với tiền nhập theo hóa đơn</td></tr>`;
   h+=line('Tiền nhập theo hóa đơn',S.map(s=>s.ALL.nhap),'wknh','nhap',{n:S.map(s=>s.ALL.nhapN)});
   if(multi)for(const k of WN)h+=line('<span class="wkncc">'+esc(NN(k))+'</span>',S.map(s=>s.ALL.ncc[k]||0),'wknc','nhap|'+k,{n:S.map(s=>s.ALL.nccN[k]||0)});
-  for(const k of (WN.length?WN:['MM'])){const has=ds.map((d,i)=>(S[i].ALL.ncc[k]||0)>0),q=d=>NKEY(d,k),nd=has.filter(Boolean).length,ok=ds.filter((d,i)=>has[i]&&TTN[q(d)]).length;
-   h+=`<tr class="wktt"><td>Thanh toán${multi?' <span class="wkncc">'+esc(NN(k))+'</span>':''}</td>${ds.map((d0,i)=>{const d=q(d0);return `<td class="n${C(i)}">${has[i]?(DN[d]&&!TTN[d]?`<a class="ttb dn" href="${KT_URL}" target="_blank" rel="noopener" title="Đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">${esc(DN[d].ma)}</a>`:`<button class="ttb${TTN[d]?' on':''}" data-ttd="${d}" title="${TTN[d]?esc('Đánh dấu bởi '+(TTN[d].nguoi||'')+(TTN[d].luc?' lúc '+fmTime(TTN[d].luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${TTN[d]?'✓ Đã TT':'Chưa TT'}</button>`):Z}</td>`}).join('')}<td class="n">${nd?`<span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span>`:'–'}</td></tr>`}
+  for(const k of (WN.length?WN:['MM'])){
+   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}</td></tr>`;
+   for(const g of G){const v=ds.map((d,i)=>(S[i][g.k]||{ncc:{}}).ncc[k]||0);if(!v.some(x=>x))continue;let nd=0,ok=0;
+    const cells=ds.map((d0,i)=>{const x=v[i];if(!x)return `<td class="n${C(i)}">${Z}</td>`;nd++;const day=NKEY(d0,k),q=TTK(d0,k,g.k),paid=isTT(d0,k,g.k),whole=!!TTN[day],inf=TTN[day]||TTN[q];if(paid)ok++;
+     if(DN[day]&&!paid)return `<td class="n${C(i)}"><a class="ttb dn" href="${KT_URL}" target="_blank" rel="noopener" title="Đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">${esc(DN[day].ma)}</a><small class="wkn">${fm(x)}</small></td>`;
+     return `<td class="n${C(i)}"><button class="ttb${paid?' on':''}" data-ttd="${whole?day:q}" title="${paid?esc((whole?'Cả ngày · ':'')+'Đánh dấu bởi '+(inf.nguoi||'')+(inf.luc?' lúc '+fmTime(inf.luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${paid?'✓ Đã TT':'Chưa TT'}</button><small class="wkn">${fm(x)}</small></td>`}).join('');
+    h+=`<tr class="wktt"><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${cells}<td class="n"><span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span></td></tr>`}}
   h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
   h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'});
   h+=line('= Tổng dùng',V,'wkeq','dung');
@@ -595,8 +601,8 @@ function rBC(){
   const G=[...GROUPS];if(U.some(x=>!x.nhom))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
   const KS=NCC.map(x=>x.k).filter(k=>A.some(x=>NK(x)===k));for(const x of A)if(!KS.includes(NK(x)))KS.push(NK(x));const multi=KS.length>1||KS[0]!=='MM';
   // thanh toán theo ngày nhập + NCC
-  const P={};for(const x of N){const q=NKEY(x.ngay,NK(x)),o=P[q]||(P[q]={k:NK(x),d:x.ngay,v:0});o.v+=amt(x)}
-  const paid=Object.values(P).filter(o=>TTN[NKEY(o.d,o.k)]),PV=paid.reduce((a,o)=>a+o.v,0);
+  const P={};for(const x of N){const q=NKEY(x.ngay,NK(x)),o=P[q]||(P[q]={k:NK(x),d:x.ngay,v:0,pv:0}),a=amt(x);o.v+=a;if(isTT(x.ngay,NK(x),x.nhom||''))o.pv+=a}
+  const PV=Object.values(P).reduce((a,o)=>a+o.pv,0);
   const cell=(v,spec,extra)=>`<td class="n${v?' wkc':''}"${v?` data-bcc="${spec}"`:''}${extra||''}>${v?fm(v):'<span class="note">–</span>'}</td>`;
   h+=`<div class="bck"><div class="hi"><span class="note">Tổng chi phí (theo ngày dùng)</span><b>${fm(T)}</b></div><div><span class="note">Số hóa đơn</span><b>${U.length}</b></div><div><span class="note">Số ngày có chi</span><b>${dd.length}</b></div><div><span class="note">Trung bình mỗi ngày</span><b>${dd.length?fm(T/dd.length):0}</b></div><div><span class="note">Tiền nhập theo ngày hóa đơn</span><b>${fm(TN)}</b></div><div><span class="note">Đã thanh toán / chưa</span><b><span style="color:var(--ok)">${fm(PV)}</span> <small class="note">/ ${fm(TN-PV)}</small></b></div></div>`;
   // 1. theo nhóm
@@ -611,7 +617,7 @@ function rBC(){
   h+=`<tr class="tot"><td>Cả tháng</td>${G.map(g=>cell(sum(U.filter(x=>(x.nhom||'')===g.k)),g.k+'|')).join('')}${cell(T,'ALL|')}</tr></tbody></table></div>`;
   // 3. thanh toán theo NCC
   h+=`<h2>Thanh toán theo nhà cung cấp</h2><p class="lead">Tính theo ngày trên hóa đơn (ngày nhập hàng), vì nhà cung cấp tính tiền theo ngày giao.</p><div class="scroll"><table class="stack bc" id="bcP"><thead><tr><th>Nhà cung cấp</th><th class="n">Tiền nhập</th><th class="n">Đã thanh toán</th><th class="n">Chưa thanh toán</th><th>Ngày chưa thanh toán</th></tr></thead><tbody>`;
-  for(const k of KS){const O=Object.values(P).filter(o=>o.k===k);if(!O.length)continue;const v=O.reduce((a,o)=>a+o.v,0),pv=O.filter(o=>TTN[NKEY(o.d,k)]).reduce((a,o)=>a+o.v,0),un=O.filter(o=>!TTN[NKEY(o.d,k)]).sort((a,b)=>a.d<b.d?-1:1);
+  for(const k of KS){const O=Object.values(P).filter(o=>o.k===k);if(!O.length)continue;const v=O.reduce((a,o)=>a+o.v,0),pv=O.reduce((a,o)=>a+o.pv,0),un=O.filter(o=>o.pv<o.v).sort((a,b)=>a.d<b.d?-1:1);
     h+=`<tr><td>${nTag(k)}${esc(NN(k))}</td>${cell(v,'ALL|'+k+'||n')}<td class="n" style="color:var(--ok)">${pv?fm(pv):'–'}</td><td class="n">${v-pv?'<b>'+fm(v-pv)+'</b>':'<span class="tag ok">Đã đủ</span>'}</td><td class="note">${un.map(o=>dmy(o.d)).join(', ')}</td></tr>`}
   h+=`<tr class="tot"><td>Tổng</td><td class="n">${fm(TN)}</td><td class="n">${fm(PV)}</td><td class="n">${fm(TN-PV)}</td><td></td></tr></tbody></table></div>`;
   if(Math.abs(TN-T)>1)h+=`<p class="note">Tiền nhập khác tổng chi phí ${fm(Math.abs(TN-T))} vì có hàng giao trước qua ranh giới tháng (nhập tháng này dùng tháng sau hoặc ngược lại).</p>`;

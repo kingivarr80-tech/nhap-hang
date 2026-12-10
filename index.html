@@ -903,6 +903,7 @@ function drawEd(){
   $('#dlg').innerHTML=`<div class="dh"><h3>${edI>=0?'Hóa đơn '+esc(pad(e.so)):'Hóa đơn mới'}${NK(e)!=='MM'?' · '+esc(NN(NK(e))):''}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
   <div class="db">
    <div class="form">
+    <label>Ngày hóa đơn<input type="date" class="in" id="fNgay" value="${esc(e.ngay||cur)}" title="Nhập lộn ngày thì đổi ở đây, hóa đơn sẽ chuyển sang ngày đó"></label>
     <label>Nhà cung cấp<select class="in" id="fNcc">${NCC.map(x=>`<option value="${esc(x.k)}" ${NK(e)===x.k?'selected':''}>${esc(x.n)}</option>`).join('')}</select></label>
     <label>Số hóa đơn<input class="in" id="fSo" value="${esc(String(e.so||'').replace(/^[A-Za-z]+-/,''))}" inputmode="numeric" placeholder="${NK(e)==='MM'?'':'Để trống = tự đánh số'}"></label>
     <label>Nhóm<select class="in" id="fNhom"><option value="">— Chọn nhóm —</option>${GROUPS.map(g=>`<option value="${g.k}" ${e.nhom===g.k?'selected':''}>${g.n}</option>`).join('')}</select></label>
@@ -934,7 +935,9 @@ function edCheck(){const box=$('#edGia');if(!box)return;if(isChot(cur)){box.inne
   if(!m){box.innerHTML=`<p class="note">Chưa có bảng giá tháng ${tLabel(thang(cur))} để so giá.</p>`;rows.forEach(r=>r.classList.remove('lech'));return}
   const bad=[];rows.forEach(r=>{const it=ed.items[+r.dataset.r],b=it&&m[it.ma],l=b&&it.dg&&offBG(b,it.dg);r.classList.toggle('lech',!!l);r.title=b?'Bảng giá: '+fm(b.dg):'';if(l)bad.push(`<li><b>${esc(it.ten)}</b>: hóa đơn ${fm(it.dg)} · bảng giá ${fm(b.dg)} (<span class="${it.dg>b.dg?'up':'down'}">${it.dg>b.dg?'+':''}${fm(it.dg-b.dg)}</span>)</li>`)});
   box.innerHTML=bad.length?`<div class="alert warn"><div><b>${bad.length} món khác bảng giá tháng ${tLabel(thang(cur))}:</b><ul style="margin:4px 0 0;padding-left:18px">${bad.join('')}</ul></div></div>`:'<p class="note">✓ Giá các món khớp bảng giá.</p>'}
-function readHead(){const nk=$('#fNcc')?$('#fNcc').value:'MM',raw=$('#fSo').value.replace(/^[A-Za-z]+-/,'').replace(/\D/g,'');ed.ncc=nk==='MM'?'':nk;if(nk==='MM')ed.so=pad(raw);else if(raw)ed.so=pad(nk+'-'+raw);else if(!(String(ed.so||'').toUpperCase().startsWith(nk+'-')&&key(ed.so).length>nk.length+1)){const b=cur.replace(/-/g,'').slice(2);let n=1;while(D(cur).hoadon.some(x=>key(x.so)===key(nk+'-'+b+String(n).padStart(2,'0'))))n++;ed.so=nk+'-'+b+String(n).padStart(2,'0')}ed.nhom=$('#fNhom').value;ed.tongHD=vn($('#fTong').value);ed.dungNgay=$('#fEarly').checked?$('#fDung').value:cur;ed.ngay=cur}
+function readHead(){const nk=$('#fNcc')?$('#fNcc').value:'MM',nd=($('#fNgay')&&$('#fNgay').value)||cur;let raw=$('#fSo').value.replace(/^[A-Za-z]+-/,'').replace(/\D/g,'');ed.ncc=nk==='MM'?'':nk;
+  if(nk!=='MM'&&nd!==cur&&new RegExp('^'+cur.replace(/-/g,'').slice(2)+'\\d{2}$').test(raw)){raw='';ed.so=''}
+  if(nk==='MM')ed.so=pad(raw);else if(raw)ed.so=pad(nk+'-'+raw);else if(!(String(ed.so||'').toUpperCase().startsWith(nk+'-')&&key(ed.so).length>nk.length+1)){const b=nd.replace(/-/g,'').slice(2);let n=1;while(D(nd).hoadon.some(x=>key(x.so)===key(nk+'-'+b+String(n).padStart(2,'0'))))n++;ed.so=nk+'-'+b+String(n).padStart(2,'0')}ed.nhom=$('#fNhom').value;ed.tongHD=vn($('#fTong').value);ed.dungNgay=$('#fEarly').checked?$('#fDung').value:nd;if(ed.dungNgay<nd)ed.dungNgay=nd;ed.ngay=nd}
 
 // ---------- paste parsers ----------
 function parsePDFText(txt){
@@ -1031,6 +1034,8 @@ document.addEventListener('click',ev=>{
   if(a==='catall'){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}readHead();const L=ed.items.filter(i=>i.ten||i.ma);const [n,u]=catPut(L,ed.ncc);$('#dlg').querySelectorAll('tr[data-r]').forEach(r=>{const it=ed.items[+r.dataset.r];if(it&&it.ma)r.querySelector('[data-f=ma]').value=it.ma});toast(catMsg(n,u,!L.length));return}
   if(a==='addrow'){readHead();ed.items.push({ma:'',ten:'',dvt:'',sl:0,dg:0,thue:5,tt:0});drawEd();edCheck();const ins=$('#dlg').querySelectorAll('tr[data-r] input[data-f=ma]');ins[ins.length-1].focus()}
   if(a==='saveinv'){readHead();if(!key(ed.so)){toast('Cần nhập số hóa đơn');return}
+    if(ed.ngay!==cur){if(isKhoa&&isKhoa(thang(ed.ngay))){toast('Tháng '+tLabel(thang(ed.ngay))+' đã khóa, không chuyển vào được');return}ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);edI=edIdx();const H2=D(ed.ngay).hoadon;if(H2.some(x=>key(x.so)===key(ed.so)&&key(x.so)!==edK)){toast('Ngày '+dmy(ed.ngay)+' đã có hóa đơn số này');return}
+      const old=edI>=0?D(cur).hoadon.splice(edI,1)[0]:null;const j=H2.findIndex(x=>key(x.so)===key(ed.so));if(j>=0)H2[j]=ed;else H2.push(ed);if(old&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);if(!API&&typeof save==='function')save(cur);learn(ed.items,ed.ncc);$('#dlg').close();render();toast('Đã chuyển hóa đơn sang ngày '+wd(ed.ngay)+' '+dmy(ed.ngay)+(old&&key(old.so)!==key(ed.so)?' · số mới '+pad(ed.so):''));return}
     ed.items=ed.items.filter(i=>i.ma||i.ten||i.tt);edI=edIdx();const H=D(cur).hoadon,dup=H.findIndex((x,j)=>j!==edI&&key(x.so)!==edK&&key(x.so)===key(ed.so));
     if(dup>=0){toast('Số hóa đơn này đã có trong ngày');return}
     const old=edI>=0?H[edI]:null;if(edI>=0)H[edI]=ed;else H.push(ed);for(let j=H.length-1;j>=0;j--)if(H[j]!==ed&&(key(H[j].so)===key(ed.so)||(edK&&key(H[j].so)===edK)))H.splice(j,1);if(old&&API&&key(old.so)!==key(ed.so))persistDel(old);persistInvs([ed]);const [nn,uu]=learn(ed.items,ed.ncc);$('#dlg').close();render();const gl=giaLech(ed)||[];toast('Đã lưu hóa đơn '+pad(ed.so)+(gl.length?' · ⚠ '+gl.length+' món khác bảng giá':'')+(nn?' · thêm '+nn+' món vào danh mục':'')+(uu?' · cập nhật giá '+uu+' món':''))}

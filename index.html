@@ -168,10 +168,12 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
 
 <script>
 {
-const GROUPS=[{k:'CAP123',n:'Cấp 123',c:'var(--c1)'},{k:'MAMNON',n:'Mầm non',c:'var(--c2)'},{k:'CANTIN',n:'Căn tin',c:'var(--c3)'},{k:'NHANVIEN',n:'Nhân viên',c:'var(--c4)'}];
+const GROUPS=[{k:'CAP123',n:'Cấp 123',c:'var(--c1)'},{k:'MAMNON',n:'Mầm non',c:'var(--c2)'},{k:'CANTIN',n:'Căn tin',c:'var(--c3)'},{k:'NHANVIEN',n:'Nhân viên',c:'var(--c4)'},{k:'CHUNG',n:'Dùng chung',c:'#64748b'}];
+const GR4=GROUPS.filter(g=>g.k!=='CHUNG');let PB={};const pbOf=()=>{const o={};let s=0;GR4.forEach(g=>{o[g.k]=+PB[g.k]||0;s+=o[g.k]});if(!s)GR4.forEach(g=>o[g.k]=100/GR4.length);return o};
 const GN=k=>(GROUPS.find(g=>g.k===k)||{n:'Chưa chọn nhóm'}).n;
 const GC=k=>(GROUPS.find(g=>g.k===k)||{c:'#8a949e'}).c;
-let NCC=[{k:'MM',n:'MM Mega Market'},{k:'TC',n:'Trái cây'},{k:'BM',n:'Bánh mì Sài Gòn'},{k:'GAS',n:'Tiền gas'}];
+let NCC=[{k:'MM',n:'MM Mega Market'},{k:'TC',n:'Trái cây'},{k:'BM',n:'Bánh mì Sài Gòn'},{k:'GAS',n:'Tiền gas',chung:true}];
+const isChungNcc=k=>{const x=NCC.find(x=>x.k===k)||{};return x.chung!==undefined?!!x.chung:k==='GAS'};
 try{const v=JSON.parse(localStorage.getItem('nh-ncc')||'null');if(Array.isArray(v)&&v.length)NCC=v}catch(e){}
 const NK=h=>(h&&h.ncc)||'MM',NN=k=>(NCC.find(x=>x.k===k)||{n:k}).n,NKEY=(d,k)=>k==='MM'?d:d+'|'+k,NKS=k=>String(k).slice(0,10);
 const TTK=(d,k,g)=>NKEY(d,k)+'@'+(g||'X'),isTT=(d,k,g)=>!!(TTN[NKEY(d,k)]||TTN[TTK(d,k,g)]);
@@ -355,6 +357,7 @@ async function loadApi(quiet){
     if(j.data.tt)TTN=j.data.tt;DN=j.data.dn||{};
     if(j.data.ghim!==undefined&&setGhimVal(j.data.ghim)){loadApi(quiet);return}
     if(j.data.bg){for(const t in j.data.bg){BG[t]=j.data.bg[t].length?j.data.bg[t]:undefined;BGL[t]=2}bgThangs=j.data.bgThangs||bgThangs}
+    if(j.data.pb&&typeof j.data.pb==='object')PB=j.data.pb;
     if(Array.isArray(j.data.ncc)&&j.data.ncc.length){NCC=j.data.ncc;try{localStorage.setItem('nh-ncc',JSON.stringify(NCC))}catch(e){}}
     cat=j.data.danhmuc.sort((a,b)=>String(a.ten).localeCompare(String(b.ten)));fillDL();
     if(j.me){me=j.me;try{localStorage.setItem('nh-me',JSON.stringify(me))}catch(e){}}
@@ -589,6 +592,7 @@ async function bcLoad(t){BCD[t]='…';if(!API){BCD[t]=allInv();rBC();return}
   try{const j=await call('load',{from:t+'-01',to:addD(nextT(t)+'-01',-1)});BCD[t]=j.data.hoadon||[];if(j.data.tt)TTN=j.data.tt}catch(e){BCD[t]=null}
   if(tab==='bc')rBC()}
 function bcRe(){BCD={}}
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.pb!=null){let s=0;document.querySelectorAll('[data-pb]').forEach(i=>s+=+String(i.value).replace(',','.')||0);const z=$('#pbSum');if(z)z.textContent=+s.toFixed(2)}});
 function rBC(){
   if(!BCT)BCT=thang(cur);const t=BCT,L0=BCD[t];
   let h=`<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="bcprev">‹ Tháng trước</button><h2 style="margin:0">Chi phí chợ tháng ${tLabel(t)}</h2><button class="btn sm" data-a="bcnext">Tháng sau ›</button><span class="sp"></span>${Array.isArray(L0)&&L0.length?'<button class="btn sm" data-a="bccopy">Sao chép bảng (dán vào Excel)</button><button class="btn sm" data-a="bcprint">In</button>':''}<button class="btn sm" data-a="bcre">Tải lại</button></div>`;
@@ -611,6 +615,15 @@ function rBC(){
   for(const g of G){const L=U.filter(x=>(x.nhom||'')===g.k),v=sum(L);if(!v&&!L.length)continue;
     h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${multi?KS.map(k=>cell(sum(L.filter(x=>NK(x)===k)),g.k+'|'+k)).join(''):''}${cell(v,g.k+'|',' style="font-weight:800"')}<td class="n">${L.length}</td><td class="n">${T?(v/T*100).toFixed(1):0}</td><td><div class="bcbar" style="--gc:${g.c};width:${Math.round(v/mx*100)}%"></div></td></tr>`}
   h+=`<tr class="tot"><td>Tổng cộng</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'ALL|'+k)).join(''):''}${cell(T,'ALL|')}<td class="n">${U.length}</td><td class="n">100</td><td></td></tr></tbody></table></div>`;
+  // 1b. phân bổ dùng chung
+  {const C=U.filter(x=>(x.nhom||'')==='CHUNG'),VC=sum(C),P0=pbOf(),ps=GR4.reduce((a,g)=>a+P0[g.k],0),WR=N.concat(U).filter((x,i,a)=>a.indexOf(x)===i&&isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');
+   if(VC||WR.length){let al=0;const rowsA=GR4.map((g,i)=>{const own=sum(U.filter(x=>(x.nhom||'')===g.k));let a=i===GR4.length-1?VC-al:Math.round(VC*P0[g.k]/(ps||100));al+=a;return{g,own,a}});
+    h+=`<h2>Phân bổ chi phí dùng chung <span class="note">${C.length} HĐ · ${fm(VC)}đ (${[...new Set(C.map(x=>NN(NK(x))))].join(', ')||'–'})</span></h2>`;
+    if(WR.length)h+=`<div class="alert"><div><b>${WR.length} hóa đơn ${esc([...new Set(WR.map(x=>NN(NK(x))))].join(', '))}</b> đang ghi vào nhóm riêng, chưa tính vào phần dùng chung.</div>${RO()?'':'<button class="btn sm" data-a="bcmvchung">Chuyển sang Dùng chung</button>'}</div>`;
+    h+=`<div class="scroll"><table class="stack bc" id="bcA"><thead><tr><th>Nhóm</th><th class="n">Tỷ lệ %</th><th class="n">Chi phí riêng</th><th class="n">Phân bổ dùng chung</th><th class="n">Tổng sau phân bổ</th></tr></thead><tbody>`;
+    for(const o of rowsA)h+=`<tr><td>${gTag(o.g.k)}</td><td class="n">${isAdmin()?`<input class="in pbin" data-pb="${o.g.k}" value="${+(+P0[o.g.k]).toFixed(2)}" inputmode="decimal" style="width:70px;text-align:right;height:32px">`:+(+P0[o.g.k]).toFixed(2)}</td><td class="n">${fm(o.own)}</td><td class="n">${fm(o.a)}</td><td class="n"><b>${fm(o.own+o.a)}</b></td></tr>`;
+    h+=`<tr class="tot"><td>Tổng cộng</td><td class="n" id="pbSum">${+ps.toFixed(2)}</td><td class="n">${fm(rowsA.reduce((a,o)=>a+o.own,0))}</td><td class="n">${fm(VC)}</td><td class="n">${fm(rowsA.reduce((a,o)=>a+o.own+o.a,0))}</td></tr></tbody></table></div>`;
+    h+=`<div class="bar"><span class="note">Tỷ lệ áp dụng cho mọi tháng. Tổng tỷ lệ nên bằng 100%; dòng cuối tự nhận phần lẻ để khớp tổng.${Object.keys(PB).length?'':' Chưa đặt tỷ lệ nên đang chia đều.'}</span><span class="sp"></span>${isAdmin()?'<button class="btn sm pri" data-a="bcpbsave">Lưu tỷ lệ</button>':''}</div>`}}
   // 2. theo ngày
   h+=`<h2>Chi phí từng ngày</h2><div class="scroll"><table class="stack bc" id="bcD"><thead><tr><th>Ngày dùng</th>${G.map(g=>`<th class="n">${esc(g.n)}</th>`).join('')}<th class="n">Tổng</th></tr></thead><tbody>`;
   for(const d of dd){const L=U.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${G.map(g=>cell(sum(L.filter(x=>(x.nhom||'')===g.k)),g.k+'||'+d)).join('')}${cell(sum(L),'ALL||'+d,' style="font-weight:800"')}</tr>`}
@@ -632,10 +645,12 @@ function rBC(){
 }
 function bcDlg(spec){const [g,k,d,n]=spec.split('|');const L=(n?BCX.N:BCX.U).filter(x=>(g==='ALL'||(x.nhom||'')===g)&&(!k||NK(x)===k)&&(!d||(x.dungNgay||x.ngay)===d));
   WKX={g:'ALL',d:'W',k:n?'nhap':'dung',L,t:(n?'Tiền nhập':'Chi phí')+(k?' · '+NN(k):'')+' · '+(g==='ALL'?'Tất cả nhóm':g?GN(g):'Chưa chọn nhóm')+' · '+(d?wd(d)+' '+dmy(d)+'/'+d.slice(0,4):'tháng '+tLabel(BCT))};wkDraw()}
-function bcTSV(){return ['bcG','bcD','bcP','bcM'].map(id=>{const tb=document.getElementById(id);if(!tb)return'';return [...tb.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')}).filter(Boolean).join('\n\n')}
+function bcTSV(){return ['bcG','bcA','bcD','bcP','bcM'].map(id=>{const tb=document.getElementById(id);if(!tb)return'';return [...tb.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')}).filter(Boolean).join('\n\n')}
 document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]');if(c){bcDlg(c.dataset.bcc);return}
   const b=ev.target.closest('[data-bcday]');if(b){cur=b.dataset.bcday;document.querySelector('#tabs [data-t=tq]').click();subscribe();return}
   const a=ev.target.closest('[data-a^="bc"]');if(!a)return;const k=a.dataset.a;
+  if(k==='bcpbsave'){const o={};let s=0;document.querySelectorAll('[data-pb]').forEach(i=>{const v=Math.max(0,+String(i.value).replace(',','.')||0);o[i.dataset.pb]=v;s+=v});if(Math.abs(s-100)>0.01&&!confirm('Tổng tỷ lệ là '+(+s.toFixed(2))+'%, không bằng 100%. Vẫn lưu?'))return;a.disabled=true;(async()=>{try{if(API)await call('putPB',{pb:o});PB=o;try{localStorage.setItem('nh-pb',JSON.stringify(o))}catch(e){}toast('Đã lưu tỷ lệ phân bổ');rBC()}catch(e){a.disabled=false}})();return}
+  if(k==='bcmvchung'){const t=BCT,L=(BCD[t]||[]).filter(x=>isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');if(!L.length)return;L.forEach(x=>{x.nhom='CHUNG';const H=(days[x.ngay]||{}).hoadon;if(H){const y=H.find(z=>key(z.so)===key(x.so));if(y)y.nhom='CHUNG'}});a.disabled=true;persistInvs(L.map(x=>({...x}))).then(()=>{bcRe();toast('Đã chuyển '+L.length+' hóa đơn sang Dùng chung');rBC()});return}
   if(k==='bcprev'||k==='bcnext'){const y=+BCT.slice(0,4),mo=+BCT.slice(5,7);BCT=k==='bcnext'?nextT(BCT):(mo===1?(y-1)+'-12':y+'-'+String(mo-1).padStart(2,'0'));BCX.all=0;rBC()}
   if(k==='bcre'){delete BCD[BCT];rBC()}
   if(k==='bcall'){BCX.all=!BCX.all;rBC()}
@@ -804,10 +819,10 @@ $('#s-dm').addEventListener('change',e=>{const tr=e.target.closest('tr[data-c]')
 
 let NCX=[];
 function nccDlg(){NCX=NCC.map(x=>({...x}));nccDraw();$('#dlg').classList.remove('wide');if(!$('#dlg').open)$('#dlg').showModal()}
-function nccRead(){document.querySelectorAll('[data-nccr]').forEach(r=>{const i=+r.dataset.nccr;NCX[i].k=r.querySelector('[data-f=k]').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');NCX[i].n=r.querySelector('[data-f=n]').value.trim()})}
+function nccRead(){document.querySelectorAll('[data-nccr]').forEach(r=>{const i=+r.dataset.nccr;NCX[i].k=r.querySelector('[data-f=k]').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');NCX[i].n=r.querySelector('[data-f=n]').value.trim();const c=r.querySelector('[data-f=chung]');if(c)NCX[i].chung=c.checked;else delete NCX[i].chung})}
 function nccDraw(){$('#dlg').innerHTML=`<div class="dh"><h3>Nhà cung cấp</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
-  <div class="db"><p class="note">Mã viết tắt (chữ không dấu, VD: TC, BM, GAS) dùng làm đầu số hóa đơn và mã hàng của nhà cung cấp đó. MM Mega Market là mặc định, không xóa được.</p>
-  <table class="it"><thead><tr><th style="width:110px">Mã</th><th>Tên nhà cung cấp</th><th style="width:44px"></th></tr></thead><tbody>${NCX.map((x,i)=>`<tr data-nccr="${i}"><td><input data-f="k" value="${esc(x.k)}" ${x.k==='MM'?'readonly':''} maxlength="6"></td><td><input data-f="n" value="${esc(x.n)}"></td><td>${x.k==='MM'?'':`<button class="btn sm dang" data-nccdel="${i}" aria-label="Xóa">✕</button>`}</td></tr>`).join('')}</tbody></table>
+  <div class="db"><p class="note">Mã viết tắt (chữ không dấu, VD: TC, BM, GAS) dùng làm đầu số hóa đơn và mã hàng của nhà cung cấp đó. MM Mega Market là mặc định, không xóa được. Tích <b>Dùng chung</b> cho khoản dùng chung các nhóm như gas: hóa đơn tự vào nhóm "Dùng chung" và được phân bổ theo tỷ lệ % trong Báo cáo tháng.</p>
+  <table class="it"><thead><tr><th style="width:110px">Mã</th><th>Tên nhà cung cấp</th><th style="width:120px">Dùng chung</th><th style="width:44px"></th></tr></thead><tbody>${NCX.map((x,i)=>`<tr data-nccr="${i}"><td><input data-f="k" value="${esc(x.k)}" ${x.k==='MM'?'readonly':''} maxlength="6"></td><td><input data-f="n" value="${esc(x.n)}"></td><td>${x.k==='MM'?'':`<label class="ck" title="Chi phí dùng chung cho các nhóm (VD gas), phân bổ theo tỷ lệ % trong Báo cáo tháng"><input type="checkbox" data-f="chung" ${isChungNcc(x.k)&&x.chung!==false?'checked':''}> phân bổ</label>`}</td><td>${x.k==='MM'?'':`<button class="btn sm dang" data-nccdel="${i}" aria-label="Xóa">✕</button>`}</td></tr>`).join('')}</tbody></table>
   <div class="bar" style="margin-top:8px"><button class="btn sm" data-a="nccadd">+ Thêm nhà cung cấp</button></div></div>
   <div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" data-a="nccok">Lưu</button></div>`}
 async function nccSave(btn){nccRead();const L=NCX.filter(x=>x.k&&x.n),ks=L.map(x=>x.k);if(new Set(ks).size!==ks.length){toast('Mã nhà cung cấp bị trùng');return}if(!ks.includes('MM'))L.unshift({k:'MM',n:'MM Mega Market'});
@@ -894,7 +909,7 @@ $('#s-bg').addEventListener('change',async e=>{
 let ed=null,edI=-1,edK='';
 const edIdx=()=>edK?D(cur).hoadon.findIndex(x=>key(x.so)===edK):-1;
 function openEd(i){
-  edI=i;edK=i>=0?key(D(cur).hoadon[i].so):'';ed=i>=0?JSON.parse(JSON.stringify(D(cur).hoadon[i])):{so:'',ngay:cur,gio:'',nhom:'',dungNgay:cur,tongHD:0,items:[],ncc:openEd.k&&openEd.k!=='MM'?openEd.k:''};openEd.k='';fillDL(NK(ed));
+  edI=i;edK=i>=0?key(D(cur).hoadon[i].so):'';ed=i>=0?JSON.parse(JSON.stringify(D(cur).hoadon[i])):{so:'',ngay:cur,gio:'',nhom:openEd.k&&isChungNcc(openEd.k)?'CHUNG':'',dungNgay:cur,tongHD:0,items:[],ncc:openEd.k&&openEd.k!=='MM'?openEd.k:''};openEd.k='';fillDL(NK(ed));
   if(!ed.items.length)ed.items.push({ma:'',ten:'',dvt:'',sl:0,dg:0,thue:5,tt:0});
   drawEd();$('#dlg').showModal();edCheck();
 }
@@ -923,7 +938,7 @@ function drawEd(){
 $('#dlg').addEventListener('input',ev=>{
   const t=ev.target,tr=t.closest('tr[data-r]');
   if(t.id==='fEarly'){$('#wDung').hidden=!t.checked}
-  if(t.id==='fNcc'){fillDL(t.value);$('#fSo').placeholder=t.value==='MM'?'':'Để trống = tự đánh số'}
+  if(t.id==='fNcc'){fillDL(t.value);$('#fSo').placeholder=t.value==='MM'?'':'Để trống = tự đánh số';if(isChungNcc(t.value))$('#fNhom').value='CHUNG'}
   if(!tr)return;const it=ed.items[+tr.dataset.r],f=t.dataset.f;
   if(['sl','dg','tt','thue'].includes(f))it[f]=f==='thue'?(+t.value||0):vn(t.value);else it[f]=t.value;
   if(f==='ma'||f==='ten'){const c=findCat(f,t.value);if(c){Object.assign(it,{ma:c.ma,ten:c.ten,dvt:c.dvt,dg:c.dg,thue:c.thue});for(const k of ['ma','ten','dvt'])tr.querySelector(`[data-f=${k}]`).value=it[k];tr.querySelector('[data-f=dg]').value=fm(it.dg);tr.querySelector('[data-f=thue]').value=it.thue;it.tt=Math.round(Math.round((it.sl||0)*it.dg)*(1+(+it.thue||0)/100));tr.querySelector('[data-f=tt]').value=it.tt?fm(it.tt):'';if(t.list)setTimeout(()=>tr.querySelector('[data-f=sl]').focus(),0)}}

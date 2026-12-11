@@ -479,37 +479,22 @@ function rTQ(){
   const s=stats(cur),nx=addD(cur,1),cmp=compare(cur),bad=cmp.filter(r=>r.iss.some(i=>i[0]==='bad')).length;
   const B=D(cur).bth,H=D(cur).hoadon;
   let h=todoHTML()+`<h2>Ngày ${esc(wd(cur))} ${esc(dmy(cur))}/${cur.slice(0,4)}</h2>`;
-  if(!H.length&&!B.length)h+=RO()?chotBar()+'<div class="empty">Không có hóa đơn nào cho ngày này.</div>':`<div class="empty">Chưa có hóa đơn nào cho ngày này.</div>`;
+  if(!H.length&&!B.length&&!s.ALL.dung)h+=RO()?chotBar()+'<div class="empty">Không có hóa đơn nào cho ngày này.</div>':`<div class="empty">Chưa có hóa đơn nào cho ngày này.</div>`;
   else{
     h+=chotBar();
-    if(CH);else h+=B.length?(bad?`<div class="alert"><div><b>${bad} hóa đơn chưa khớp</b> với bảng tổng hợp.</div><button class="btn sm" data-go="dc">Xem đối chiếu</button></div>`:`<div class="alert ok"><div><b>Khớp</b> toàn bộ ${cmp.length} hóa đơn với bảng tổng hợp.</div></div>`):`<div class="alert warn"><div>Chưa có bảng tổng hợp để đối chiếu.</div><button class="btn sm" data-go="bth">Nạp bảng tổng hợp</button></div>`;
-    if(!CH){const t=thang(cur),m=bgMap(t);if(m){let n=0,hn=0;for(const x of H){const l=giaLech(x)||[];n+=l.length;if(l.length)hn++}h+=n?`<div class="alert warn"><div><b>${n} món khác bảng giá</b> tháng ${tLabel(t)} (trong ${hn} hóa đơn).</div><button class="btn sm" data-go="bg">Xem bảng giá</button></div>`:`<div class="alert ok"><div>Giá các món hôm nay <b>đúng bảng giá</b> tháng ${tLabel(t)}.</div></div>`}else h+=`<div class="alert warn"><div>Chưa có bảng giá tháng ${tLabel(t)} để so giá.</div><button class="btn sm" data-go="bg">Nạp bảng giá</button></div>`}
-    h+='<div class="grid">';
-    for(const g of [...GROUPS,{k:'ALL',n:'Tổng cộng',c:'var(--ink)'}]){const x=s[g.k];
-      if(g.k==='ALL'&&s[''].nhapN)g.n='Tổng cộng (có '+s[''].nhapN+' HĐ chưa chọn nhóm)';
-      h+=`<div class="card" style="--gc:${g.c}"><h3>${esc(g.n)}<small>${x.nhapN} HĐ</small></h3>
-      <div class="note">Nhập hàng hôm nay</div><div class="big">${fm(x.nhap)}</div>${(o=>o.length>1||(o[0]&&o[0][0]!=='MM')?`<div class="nccl">${o.map(([k,v])=>`<span>${esc(NN(k))} <b>${fm(v)}</b></span>`).join('')}</div>`:'')(Object.entries(x.ncc))}
-      <div class="rows">
-        <div class="ind"><span>Dùng hôm nay</span><span>${fm(x.dungNay)}</span></div>
-        <div class="ind"><span>Giao trước cho ${Object.keys(x.ngayDung).map(d=>wd(d)+' '+dmy(d)).join(', ')||'ngày mai'}${x.giaoTruocN?' ('+x.giaoTruocN+' HĐ)':''}</span><span>${fm(x.giaoTruoc)}</span></div>
-        <div><span>+ Hàng giao trước từ hôm trước</span><span>${fm(x.nhanTruoc)}</span></div>
-        <div class="sum"><span>= Tổng dùng hôm nay</span><span>${fm(x.dung)}</span></div>
-      </div></div>`}
-    h+='</div>';
-    // tomorrow
-    const t=stats(nx);
-    h+=`<h2>Gộp cho ngày mai ${esc(wd(nx))} ${esc(dmy(nx))}</h2><p class="lead">Hàng giao trước hôm nay cộng với hóa đơn của ngày mai (nếu đã nhập).</p>
-    <div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th class="n">Giao trước (đã nhận)</th><th class="n">HĐ ngày mai dùng luôn</th><th class="n">Tổng dùng ngày mai</th></tr></thead><tbody>`;
-    for(const g of [...GROUPS,{k:'ALL',n:'Tổng cộng'}]){const x=t[g.k];h+=`<tr class="${g.k==='ALL'?'tot':''}"><td>${g.k==='ALL'?'Tổng cộng':gTag(g.k)}</td><td class="n">${fm(x.nhanTruoc)}</td><td class="n">${fm(x.dungNay)}</td><td class="n">${fm(x.dung)}</td></tr>`}
+    if(CH||!(H.length||B.length));else h+=B.length?(bad?`<div class="alert"><div><b>${bad} hóa đơn chưa khớp</b> với bảng tổng hợp.</div><button class="btn sm" data-go="dc">Xem đối chiếu</button></div>`:`<div class="alert ok"><div><b>Khớp</b> toàn bộ ${cmp.length} hóa đơn với bảng tổng hợp.</div></div>`):`<div class="alert warn"><div>Chưa có bảng tổng hợp để đối chiếu.</div><button class="btn sm" data-go="bth">Nạp bảng tổng hợp</button></div>`;
+    if(!CH&&H.length){const t=thang(cur),m=bgMap(t);if(m){let n=0,hn=0;for(const x of H){const l=giaLech(x)||[];n+=l.length;if(l.length)hn++}h+=n?`<div class="alert warn"><div><b>${n} món khác bảng giá</b> tháng ${tLabel(t)} (trong ${hn} hóa đơn).</div><button class="btn sm" data-go="bg">Xem bảng giá</button></div>`:`<div class="alert ok"><div>Giá các món hôm nay <b>đúng bảng giá</b> tháng ${tLabel(t)}.</div></div>`}else h+=`<div class="alert warn"><div>Chưa có bảng giá tháng ${tLabel(t)} để so giá.</div><button class="btn sm" data-go="bg">Nạp bảng giá</button></div>`}
+    const bg={};let bt=0;for(const b of B){const p=parseNote(b.note,cur);bg[p.nhom]=(bg[p.nhom]||0)+(+b.tien||0);bt+=+b.tien||0}
+    const mm=k=>H.filter(x=>NK(x)==='MM'&&(k==='ALL'||(x.nhom||'')===k)).reduce((q,x)=>q+amt(x),0);
+    const cG=s.ALL.giaoTruoc>0,cN=s.ALL.nhanTruoc>0,cB=B.length>0,multi=Object.keys(s.ALL.ncc).some(k=>k!=='MM');
+    const RW=[...GROUPS,{k:''},{k:'ALL'}].filter(g=>{const x=s[g.k];return g.k==='ALL'||x.nhap||x.dung||x.nhanTruoc||(cB&&bg[g.k])});
+    const gd=Object.keys(s.ALL.ngayDung).sort().map(d=>wd(d)+' '+dmy(d)).join(', ')||'ngày mai';
+    h+=`<div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th class="n">Số HĐ</th><th class="n">Nhập hôm nay</th>${cG?`<th class="n">− Giao trước cho ${esc(gd)}</th>`:''}${cN?'<th class="n">+ Hàng giao trước từ hôm trước</th>':''}<th class="n">Dùng hôm nay</th>${cB?'<th class="n">Bảng tổng hợp</th><th class="n">Chênh lệch</th>':''}</tr></thead><tbody>`;
+    for(const g of RW){const x=s[g.k],T=g.k==='ALL',nl=multi?Object.entries(x.ncc).map(([k,v])=>esc(NN(k))+' '+fm(v)).join(' · '):'';
+      let cb='';if(cB){const a=mm(g.k),b=T?bt:(bg[g.k]||0),d=a-b;cb=`<td class="n">${b?fm(b):'–'}</td><td class="n"><span class="tag ${Math.abs(d)<=5?'ok':CH?'':'bad'}">${Math.abs(d)<=5?(d?'≈ '+fm(d):'Khớp'):(d>0?'+':'')+fm(d)}</span></td>`}
+      h+=`<tr class="${T?'tot':''}"><td>${T?'Tổng cộng':g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td><td class="n">${x.nhapN||'–'}</td><td class="n">${fm(x.nhap)}${nl?`<small class="wkn">${nl}</small>`:''}</td>${cG?`<td class="n">${x.giaoTruoc?'−'+fm(x.giaoTruoc):'–'}</td>`:''}${cN?`<td class="n">${x.nhanTruoc?'+'+fm(x.nhanTruoc):'–'}</td>`:''}<td class="n"><b>${fm(x.dung)}</b></td>${cb}</tr>`}
     h+='</tbody></table></div>';
-    // group vs BTH
-    if(B.length){
-      h+=`<h2>So với bảng tổng hợp theo nhóm</h2><div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th class="n">HĐ Mega đã nhập</th><th class="n">Bảng tổng hợp</th><th class="n">Chênh lệch</th></tr></thead><tbody>`;
-      const bg={};let bt=0;for(const b of B){const p=parseNote(b.note,cur);bg[p.nhom]=(bg[p.nhom]||0)+(+b.tien||0);bt+=+b.tien||0}
-      for(const g of [...GROUPS,{k:'ALL'}]){const a=H.filter(x=>NK(x)==='MM'&&(g.k==='ALL'||(x.nhom||'')===g.k)).reduce((q,x)=>q+amt(x),0),b=g.k==='ALL'?bt:(bg[g.k]||0),d=a-b;
-        h+=`<tr class="${g.k==='ALL'?'tot':''}"><td>${g.k==='ALL'?'Tổng cộng':gTag(g.k)}</td><td class="n">${fm(a)}</td><td class="n">${fm(b)}</td><td class="n"><span class="tag ${Math.abs(d)<=5?'ok':CH?'':'bad'}">${Math.abs(d)<=5?(d?'≈ '+fm(d):'Khớp'):(d>0?'+':'')+fm(d)}</span></td></tr>`}
-      h+='</tbody></table></div>';
-    }
+    if(cB&&multi)h+='<p class="note">Chênh lệch = hóa đơn MM Mega Market đã nhập − bảng tổng hợp.</p>';
   }
   h+=weekHTML();
   $('#s-tq').innerHTML=h;
@@ -565,7 +550,7 @@ function weekHTML(){
   const dw=new Date(cur+'T00:00:00').getDay(),mon=addD(cur,-((dw+6)%7)),ds=[...Array(7)].map((_,i)=>addD(mon,i)),sun=ds[6];
   WKD=ds;
   const S=ds.map(d=>stats(d)),C=i=>ds[i]===cur?' wkcur':'',Z='<span class="note">–</span>';
-  const G=[...GROUPS];if(S.some(s=>s[''].nhap||s[''].dung))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
+  const G=GROUPS.filter(g=>S.some(s=>s[g.k].nhap||s[g.k].dung));if(S.some(s=>s[''].nhap||s[''].dung))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
   const ck=(g,d,k)=>` data-wkc="${g}|${d}|${k}" title="Bấm để xem chi tiết"`;
   const WN=NCC.map(x=>x.k).filter(k=>S.some(s=>s.ALL.ncc[k]));for(const s of S)for(const k in s.ALL.ncc)if(!WN.includes(k))WN.push(k);const multi=WN.length>1||(WN[0]&&WN[0]!=='MM');
   const line=(lab,vals,cls,k,opt={})=>{const T=vals.reduce((a,b)=>a+b,0),TN=opt.n?opt.n.reduce((a,b)=>a+b,0):0;return `<tr class="${cls||''}"><td>${lab}</td>${vals.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck('ALL',ds[i],k):''}>${x?(opt.sign||'')+fm(x)+(opt.n?`<small class="wkn">${opt.n[i]} HĐ</small>`:''):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck('ALL','W',k):''}>${T?(opt.sign||'')+fm(T)+(opt.n?`<small class="wkn">${TN} HĐ</small>`:''):'–'}</td></tr>`};
@@ -580,6 +565,8 @@ function weekHTML(){
   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Đối chiếu với tiền nhập theo hóa đơn</td></tr>`;
   h+=line('Tiền nhập theo hóa đơn',S.map(s=>s.ALL.nhap),'wknh','nhap',{n:S.map(s=>s.ALL.nhapN)});
   if(multi)for(const k of WN)h+=line('<span class="wkncc">'+esc(NN(k))+'</span>',S.map(s=>s.ALL.ncc[k]||0),'wknc','nhap|'+k,{n:S.map(s=>s.ALL.nccN[k]||0)});
+  if(S.some(s=>s.ALL.giaoTruoc||s.ALL.nhanTruoc)){h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
+  h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'})}
   for(const k of (WN.length?WN:['MM'])){
    h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}</td></tr>`;
    for(const g of G){const v=ds.map((d,i)=>(S[i][g.k]||{ncc:{}}).ncc[k]||0);if(!v.some(x=>x))continue;let nd=0,ok=0;
@@ -587,9 +574,6 @@ function weekHTML(){
      if(DN[day]&&!paid)return `<td class="n${C(i)}"><a class="ttb dn" href="${KT_URL}" target="_blank" rel="noopener" title="Đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">${esc(DN[day].ma)}</a><small class="wkn">${fm(x)}</small></td>`;
      return `<td class="n${C(i)}"><button class="ttb${paid?' on':''}" data-ttd="${whole?day:q}" title="${paid?esc((whole?'Cả ngày · ':'')+'Đánh dấu bởi '+(inf.nguoi||'')+(inf.luc?' lúc '+fmTime(inf.luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${paid?'✓ Đã TT':'Chưa TT'}</button><small class="wkn">${fm(x)}</small></td>`}).join('');
     h+=`<tr class="wktt"><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${cells}<td class="n"><span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span></td></tr>`}}
-  h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
-  h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'});
-  h+=line('= Tổng dùng',V,'wkeq','dung');
   h+=`<tr class="wkbar"><td class="note">Biểu đồ tiền dùng</td>${V.map((x,i)=>`<td class="${C(i).trim()}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
   h+='</tbody></table></div>';
   return h}

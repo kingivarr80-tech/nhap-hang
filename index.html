@@ -338,16 +338,23 @@ async function ktCall(fn,...args){const r=await fetch(KT_API,{method:'POST',body
 async function ktLoad(force){if(!API||!ktTok)return;if(!force&&KTD&&Date.now()-KTL<60000)return;try{KTD=await ktCall('taiDuLieu');KTL=Date.now()}catch(e){KTD=null}if(tab==='tq'&&!$('#dlg').open)render()}
 try{token=localStorage.getItem('nh-token')||'';me=JSON.parse(localStorage.getItem('nh-me')||'null')}catch(e){}
 async function call(action,body){
-  busy++;$('#status').textContent='Đang lưu…';
+  busy++;$('#status').textContent=action==='load'?'Đang tải dữ liệu…':'Đang lưu…';
   try{const r=await fetch(API,{method:'POST',body:JSON.stringify({action,token,...body})});const j=await r.json();
     if(!j.ok){if(j.loi==='het_phien'){logout('Phiên đăng nhập đã hết, vui lòng đăng nhập lại');throw 'het_phien'}toast(j.loi||'Lỗi máy chủ');throw j.loi}
     return j}
   catch(e){if(typeof e!=='string')toast('Không kết nối được máy chủ, kiểm tra mạng');throw e}
   finally{busy--;if(!busy)$('#status').textContent=me?('Đang dùng: '+me.ten+' · dữ liệu chung trên Google Sheets'):''}
 }
+let LSEQ=0,LOADED=false;
 async function loadApi(quiet){
-  if(!token)return;const from=addD(cur,-7),to=addD(cur,7);
-  try{const j=await call('load',{from,to});
+  if(!token)return;const from=addD(cur,-14),to=addD(cur,14),sq=++LSEQ;
+  if(!LOADED){try{const c=JSON.parse(localStorage.getItem('nh-cache')||'null');if(c&&c.u===(me&&me.user)&&c.j)applyLoad(c.j,c.from,c.to,quiet)}catch(e){}}
+  try{const j=await call('load',{from,to});if(sq!==LSEQ)return;
+    applyLoad(j,from,to,quiet);try{localStorage.setItem('nh-cache',JSON.stringify({u:me&&me.user,from,to,j}))}catch(e){try{localStorage.removeItem('nh-cache')}catch(e2){}}
+  }catch(e){}
+}
+function applyLoad(j,from,to,quiet){LOADED=true;
+  {
     for(let d=from;d<=to;d=addD(d,1))days[d]=blank();
     const rs={};for(let d=from;d<=to;d=addD(d,1))rs[d]=1;
     for(const h of j.data.hoadon){if(!rs[h.ngay]){days[h.ngay]={hoadon:[],bth:(days[h.ngay]&&days[h.ngay].bth)||[]};rs[h.ngay]=1}if(!D(h.ngay).hoadon.some(x=>key(x.so)===key(h.so)))D(h.ngay).hoadon.push(h)}
@@ -362,12 +369,12 @@ async function loadApi(quiet){
     cat=j.data.danhmuc.sort((a,b)=>String(a.ten).localeCompare(String(b.ten)));fillDL();
     if(j.me){me=j.me;try{localStorage.setItem('nh-me',JSON.stringify(me))}catch(e){}}
     if(!(quiet&&$('#dlg').open))render();
-  }catch(e){}
+  }
 }
 async function persistInvs(list){bcRe();if(API){try{await call('putInvs',{list:list.map(h=>({...h,ngay:h.ngay||cur}))})}catch(e){}loadApi(1);return}[...new Set(list.map(h=>h.ngay||cur))].forEach(save)}
 async function persistDel(h){bcRe();if(API){try{await call('delInv',{so:h.so})}catch(e){}loadApi(1);return}save(h.ngay||cur)}
 async function persistBTH(d){if(API){try{await call('putBTH',{ngay:d,list:D(d).bth})}catch(e){}loadApi(1);return}save(d)}
-function logout(msg){if(ktTok){try{fetch(KT_API,{method:'POST',body:JSON.stringify({fn:'dangXuat',args:[ktTok]})})}catch(e){}}token='';me=null;ktTok='';KTD=null;try{localStorage.removeItem('nh-token');localStorage.removeItem('nh-me');localStorage.removeItem('nh-kt')}catch(e){}showLogin(msg)}
+function logout(msg){if(ktTok){try{fetch(KT_API,{method:'POST',body:JSON.stringify({fn:'dangXuat',args:[ktTok]})})}catch(e){}}token='';me=null;ktTok='';KTD=null;try{localStorage.removeItem('nh-token');localStorage.removeItem('nh-me');localStorage.removeItem('nh-kt');localStorage.removeItem('nh-cache')}catch(e){}LOADED=false;showLogin(msg)}
 function showLogin(msg){
   $('#login').hidden=false;$('#lgMsg').textContent=/^https?:/.test(API)?(msg||''):'Chưa dán link Apps Script vào file index.html (dòng const API=...).';$('#lgUser').focus();
 }
@@ -413,7 +420,7 @@ function pwDlg(){
 }
 
 function subscribe(){
-  if(API){loadApi();return}
+  if(API){if(LOADED)render();loadApi();return}
   ensureBG(thang(cur));
   subs.forEach(u=>u());subs=[];
   if(!db){render();return}

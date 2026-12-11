@@ -46,7 +46,7 @@ h2:first-child{margin-top:0}
 .wk tr.wknh td{font-weight:800;background:#f3f6fb;border-top:1px solid var(--line)}
 .wk tr.wktt td{padding-top:6px;padding-bottom:6px}.wk tr.wktt td:first-child{padding-left:22px;color:var(--mut,#6b7280);font-weight:600}
 .ttb{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid #f2b8b5;color:var(--bad);background:#fff;white-space:nowrap}
-.ttb:hover{background:#fdeceb}.ttb.dn{border-color:#c7d2fe;background:#eef2ff;color:#4f46e5}
+.ttb:hover{background:#fdeceb}.ttb.s{padding:2px 8px;font-weight:600;font-variant-numeric:tabular-nums}.ttlg{float:right;font-weight:500;font-size:12px}.ncl{display:block;font-size:11.5px;font-weight:500;color:var(--mut,#6b7280);line-height:1.25}.ttb.dn{border-color:#c7d2fe;background:#eef2ff;color:#4f46e5}
 a.btn{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}a.btn.pri{color:var(--bg)}a.ttb{text-decoration:none}
 .todo{border:1px solid var(--line);border-radius:14px;padding:12px 16px 6px;margin:4px 0 20px;background:#fff}.todoh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.todoh h2{margin:0;font-size:18px}
 .todoi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.todoi.lo{opacity:.72}.todoi .tx{display:flex;flex-direction:column;flex:1;min-width:0}
@@ -490,9 +490,9 @@ function rTQ(){
     const RW=[...GROUPS,{k:''},{k:'ALL'}].filter(g=>{const x=s[g.k];return g.k==='ALL'||x.nhap||x.dung||x.nhanTruoc||(cB&&bg[g.k])});
     const gd=Object.keys(s.ALL.ngayDung).sort().map(d=>wd(d)+' '+dmy(d)).join(', ')||'ngày mai';
     h+=`<div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th class="n">Số HĐ</th><th class="n">Nhập hôm nay</th>${cG?`<th class="n">− Giao trước cho ${esc(gd)}</th>`:''}${cN?'<th class="n">+ Hàng giao trước từ hôm trước</th>':''}<th class="n">Dùng hôm nay</th>${cB?'<th class="n">Bảng tổng hợp</th><th class="n">Chênh lệch</th>':''}</tr></thead><tbody>`;
-    for(const g of RW){const x=s[g.k],T=g.k==='ALL',nl=multi?Object.entries(x.ncc).map(([k,v])=>esc(NN(k))+' '+fm(v)).join(' · '):'';
+    for(const g of RW){const x=s[g.k],T=g.k==='ALL',ne=Object.entries(x.ncc).filter(([k,v])=>v),nl=multi&&(ne.length>1||(ne[0]&&ne[0][0]!=='MM'))?ne.map(([k,v])=>`<small class="ncl">${esc(NN(k))} ${fm(v)}</small>`).join(''):'';
       let cb='';if(cB){const a=mm(g.k),b=T?bt:(bg[g.k]||0),d=a-b;cb=`<td class="n">${b?fm(b):'–'}</td><td class="n"><span class="tag ${Math.abs(d)<=5?'ok':CH?'':'bad'}">${Math.abs(d)<=5?(d?'≈ '+fm(d):'Khớp'):(d>0?'+':'')+fm(d)}</span></td>`}
-      h+=`<tr class="${T?'tot':''}"><td>${T?'Tổng cộng':g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td><td class="n">${x.nhapN||'–'}</td><td class="n">${fm(x.nhap)}${nl?`<small class="wkn">${nl}</small>`:''}</td>${cG?`<td class="n">${x.giaoTruoc?'−'+fm(x.giaoTruoc):'–'}</td>`:''}${cN?`<td class="n">${x.nhanTruoc?'+'+fm(x.nhanTruoc):'–'}</td>`:''}<td class="n"><b>${fm(x.dung)}</b></td>${cb}</tr>`}
+      h+=`<tr class="${T?'tot':''}"><td>${T?'Tổng cộng':g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td><td class="n">${x.nhapN||'–'}</td><td class="n">${fm(x.nhap)}${nl}</td>${cG?`<td class="n">${x.giaoTruoc?'−'+fm(x.giaoTruoc):'–'}</td>`:''}${cN?`<td class="n">${x.nhanTruoc?'+'+fm(x.nhanTruoc):'–'}</td>`:''}<td class="n"><b>${fm(x.dung)}</b></td>${cb}</tr>`}
     h+='</tbody></table></div>';
     if(cB&&multi)h+='<p class="note">Chênh lệch = hóa đơn MM Mega Market đã nhập − bảng tổng hợp.</p>';
   }
@@ -568,11 +568,12 @@ function weekHTML(){
   if(S.some(s=>s.ALL.giaoTruoc||s.ALL.nhanTruoc)){h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
   h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'})}
   for(const k of (WN.length?WN:['MM'])){
-   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}</td></tr>`;
+   const dnm=[...new Set(ds.map(d0=>DN[NKEY(d0,k)]&&DN[NKEY(d0,k)].ma).filter(Boolean))];
+   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}<span class="ttlg">${[k===(WN.length?WN:['MM'])[0]?'✓ đã TT · ○ chưa TT (bấm để đổi)':'',dnm.length?'⧗ đang trình ký '+dnm.map(esc).join(', '):''].filter(Boolean).join(' · ')}</span></td></tr>`;
    for(const g of G){const v=ds.map((d,i)=>(S[i][g.k]||{ncc:{}}).ncc[k]||0);if(!v.some(x=>x))continue;let nd=0,ok=0;
     const cells=ds.map((d0,i)=>{const x=v[i];if(!x)return `<td class="n${C(i)}">${Z}</td>`;nd++;const day=NKEY(d0,k),q=TTK(d0,k,g.k),paid=isTT(d0,k,g.k),whole=!!TTN[day],inf=TTN[day]||TTN[q];if(paid)ok++;
-     if(DN[day]&&!paid)return `<td class="n${C(i)}"><a class="ttb dn" href="${KT_URL}" target="_blank" rel="noopener" title="Đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">${esc(DN[day].ma)}</a><small class="wkn">${fm(x)}</small></td>`;
-     return `<td class="n${C(i)}"><button class="ttb${paid?' on':''}" data-ttd="${whole?day:q}" title="${paid?esc((whole?'Cả ngày · ':'')+'Đánh dấu bởi '+(inf.nguoi||'')+(inf.luc?' lúc '+fmTime(inf.luc):'')+' · bấm để bỏ'):'Bấm để đánh dấu đã thanh toán'}">${paid?'✓ Đã TT':'Chưa TT'}</button><small class="wkn">${fm(x)}</small></td>`}).join('');
+     if(DN[day]&&!paid)return `<td class="n${C(i)}"><a class="ttb s dn" href="${KT_URL}" target="_blank" rel="noopener" title="${esc(DN[day].ma)} đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">⧗ ${fm(x)}</a></td>`;
+     return `<td class="n${C(i)}"><button class="ttb s${paid?' on':''}" data-ttd="${whole?day:q}" title="${paid?esc((whole?'Cả ngày · ':'')+'Đánh dấu bởi '+(inf.nguoi||'')+(inf.luc?' lúc '+fmTime(inf.luc):'')+' · bấm để bỏ'):'Chưa thanh toán · bấm để đánh dấu đã thanh toán'}">${paid?'✓':'○'} ${fm(x)}</button></td>`}).join('');
     h+=`<tr class="wktt"><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${cells}<td class="n"><span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span></td></tr>`}}
   h+=`<tr class="wkbar"><td class="note">Biểu đồ tiền dùng</td>${V.map((x,i)=>`<td class="${C(i).trim()}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
   h+='</tbody></table></div>';

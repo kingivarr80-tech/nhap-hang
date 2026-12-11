@@ -169,7 +169,7 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
 <script>
 {
 const GROUPS=[{k:'CAP123',n:'Cấp 123',c:'var(--c1)'},{k:'MAMNON',n:'Mầm non',c:'var(--c2)'},{k:'CANTIN',n:'Căn tin',c:'var(--c3)'},{k:'NHANVIEN',n:'Nhân viên',c:'var(--c4)'},{k:'CHUNG',n:'Dùng chung',c:'#64748b'}];
-const GR4=GROUPS.filter(g=>g.k!=='CHUNG');let PB={};const pbOf=()=>{const o={};let s=0;GR4.forEach(g=>{o[g.k]=+PB[g.k]||0;s+=o[g.k]});if(!s)GR4.forEach(g=>o[g.k]=100/GR4.length);return o};
+const GR4=GROUPS.filter(g=>g.k!=='CHUNG'&&g.k!=='CANTIN');let PB={};const pbOf=()=>{const o={};let s=0;GR4.forEach(g=>{o[g.k]=+PB[g.k]||0;s+=o[g.k]});if(!s)GR4.forEach(g=>o[g.k]=100/GR4.length);return o};
 const GN=k=>(GROUPS.find(g=>g.k===k)||{n:'Chưa chọn nhóm'}).n;
 const GC=k=>(GROUPS.find(g=>g.k===k)||{c:'#8a949e'}).c;
 let NCC=[{k:'MM',n:'MM Mega Market'},{k:'TC',n:'Trái cây'},{k:'BM',n:'Bánh mì Sài Gòn'},{k:'GAS',n:'Tiền gas',chung:true}];

@@ -569,7 +569,7 @@ function weekHTML(){
   h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'})}
   for(const k of (WN.length?WN:['MM'])){
    const dnm=[...new Set(ds.map(d0=>DN[NKEY(d0,k)]&&DN[NKEY(d0,k)].ma).filter(Boolean))];
-   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}<span class="ttlg">${[k===(WN.length?WN:['MM'])[0]?'✓ đã TT · ○ chưa TT (bấm để đổi)':'',dnm.length?'⧗ đang trình ký '+dnm.map(esc).join(', '):''].filter(Boolean).join(' · ')}</span></td></tr>`;
+   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}<span class="ttlg">${[k===(WN.length?WN:['MM'])[0]?'✓ đã TT · ○ chưa TT (bấm để đổi)':'',dnm.length?'⧗ đang trình ký '+dnm.map(esc).join(', '):''].filter(Boolean).join(' · ')}${isAdmin()&&ds.some(d0=>DN[NKEY(d0,k)]&&!TTN[NKEY(d0,k)])?` <button class="btn sm" data-dnpaid="${k}" title="Chuyển các ô đang trình ký (⧗) trong tuần này sang Đã thanh toán">✓ Đã TT hết các ô ⧗</button>`:''}</span></td></tr>`;
    for(const g of G){const v=ds.map((d,i)=>(S[i][g.k]||{ncc:{}}).ncc[k]||0);if(!v.some(x=>x))continue;let nd=0,ok=0;
     const cells=ds.map((d0,i)=>{const x=v[i];if(!x)return `<td class="n${C(i)}">${Z}</td>`;nd++;const day=NKEY(d0,k),q=TTK(d0,k,g.k),paid=isTT(d0,k,g.k),whole=!!TTN[day],inf=TTN[day]||TTN[q];if(paid)ok++;
      if(DN[day]&&!paid)return `<td class="n${C(i)}"><a class="ttb s dn" href="${KT_URL}" target="_blank" rel="noopener" title="${esc(DN[day].ma)} đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">⧗ ${fm(x)}</a></td>`;
@@ -1033,6 +1033,9 @@ document.addEventListener('click',ev=>{
   if(t.dataset.t){tab=t.dataset.t;if(tab==='tk')$('#s-tk').innerHTML='';if(tab==='th')THANG=null;if(tab==='bc')BCT=thang(cur);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+tab));try{location.hash=tab}catch(e){}render();return}
   if(t.dataset.wkday){cur=t.dataset.wkday;subscribe();window.scrollTo({top:0,behavior:'smooth'});return}
   if(t.dataset.ttd){t.disabled=true;setTTN(t.dataset.ttd,!TTN[t.dataset.ttd]);return}
+  if(t.dataset.dnpaid){const k=t.dataset.dnpaid,L=WKD.map(d=>NKEY(d,k)).filter(q=>DN[q]&&!TTN[q]);if(!L.length)return;
+    if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Bấm lần nữa: đánh dấu đã TT '+L.length+' ngày';return}
+    t.disabled=true;(async()=>{for(const q of L)await setTTN(q,true);toast('Đã đánh dấu đã thanh toán '+L.length+' ngày ('+(k==='MM'?'MM':NN(k))+')')})();return}
   if(t.dataset.go){document.querySelector(`#tabs [data-t=${t.dataset.go}]`).click();return}
   if(t.dataset.g){mhG=t.dataset.g;render();return}
   if(t.dataset.edit!=null){openEd(+t.dataset.edit);return}

@@ -692,7 +692,7 @@ document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-wkc]')
   const r=ev.target.closest('tr[data-wkr]');if(r){const it=document.querySelector(`tr[data-wki="${r.dataset.wkr}"]`);it.hidden=!it.hidden;r.firstElementChild.textContent=it.hidden?'▸':'▾'}});
 function rHD(){
   const H=D(cur).hoadon;
-  let h=RO()?`<div class="bar"><span class="tag">🔒 Tháng ${tLabel(thang(cur))} đã khóa – chỉ xem</span>`:`<div class="bar"><button class="btn pri" data-a="paste">Dán hóa đơn từ PDF</button><button class="btn" data-a="new">+ Nhập tay hóa đơn</button><button class="btn" data-a="newncc">+ HĐ nhà cung cấp khác</button>`;h+=`<span class="sp"></span><span class="note">${H.length} hóa đơn · ${fm(H.reduce((a,x)=>a+amt(x),0))}đ</span></div>`;
+  let h=RO()?`<div class="bar"><span class="tag">🔒 Tháng ${tLabel(thang(cur))} đã khóa – chỉ xem</span>`:`<div class="bar"><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">📄 Chọn file PDF<input type="file" id="hdf" accept=".pdf,application/pdf" multiple hidden></label><button class="btn" data-a="paste">Dán hóa đơn từ PDF</button><button class="btn" data-a="new">+ Nhập tay hóa đơn</button><button class="btn" data-a="newncc">+ HĐ nhà cung cấp khác</button>`;h+=`<span class="sp"></span><span class="note">${H.length} hóa đơn · ${fm(H.reduce((a,x)=>a+amt(x),0))}đ</span></div>`;
   if(!H.length){$('#s-hd').innerHTML=h+'<div class="empty">Chưa có hóa đơn cho ngày '+esc(dmy(cur))+'.</div>';return}
   for(const g of [...GROUPS,{k:''}]){
     const L=H.map((x,i)=>({x,i})).filter(o=>(o.x.nhom||'')===g.k).sort((a,b)=>(a.x.so>b.x.so?1:-1));if(!L.length)continue;
@@ -777,6 +777,15 @@ function catFromSheets(sh,name){const r=bgFromSheets(sh,name);if(r&&r.list.lengt
       L.push({ma:ma.padStart(6,'0'),ten:ten.toUpperCase(),dvt:cDvt>=0?String(r[cDvt]||'').trim().toUpperCase():'',dg:cDg>=0?Math.round(vn(r[cDg])*100)/100:0,thue:t})}
     if(L.length)return L}
   return []}
+function impInvText(txt){
+    const L=parsePDFText(txt);if(!L.length){toast('Không đọc được hóa đơn nào');return}
+    const byDay={};for(const h of L){const d=h.ngay||cur,H=D(d).hoadon,i=H.findIndex(x=>key(x.so)===key(h.so));
+      if(i>=0){h.nhom=h.nhom||H[i].nhom;h.dungNgay=H[i].dungNgay||h.dungNgay;H[i]=h}else H.push(h);byDay[d]=1}
+    persistInvs(L);learn(L.flatMap(h=>h.items));$('#dlg').close();const d0=Object.keys(byDay)[0];
+    const gn=L.reduce((a,h)=>a+(giaLech(h)||[]).length,0);toast('Đã đọc '+L.length+' hóa đơn, '+L.reduce((a,h)=>a+h.items.length,0)+' món'+(gn?' · ⚠ '+gn+' món khác bảng giá':''));if(d0!==cur){cur=d0;subscribe()}else render()}
+async function hdFiles(files){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}const out=[],bad=[];toast('Đang đọc '+files.length+' file…');
+  for(const f of files){try{const n=f.name.toLowerCase();if(n.endsWith('.pdf'))out.push(await pdfText(await f.arrayBuffer()));else if(n.endsWith('.txt'))out.push(await f.text());else throw new Error('chỉ nhận file PDF hóa đơn')}catch(e){bad.push(f.name+' ('+(e&&e.message||'lỗi đọc file')+')')}}
+  if(bad.length)toast('Không đọc được: '+bad.join('; '));if(out.length)impInvText(out.join('\n\f\n'))}
 let DMI=null;
 async function dmFiles(files){const all=[],bad=[];toast('Đang đọc '+files.length+' file…');
   for(const f of files){try{const n=f.name.toLowerCase();let L=[];
@@ -810,10 +819,11 @@ function dmImpOk(){const sel=k=>[...document.querySelectorAll(`[data-imp^="${k}"
   toast('Đã thêm '+add.length+' món vào danh mục'+(up.length?', đổi giá '+up.length+' món':'')+' · tổng '+cat.length+' món')}
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='dmf'){const fs=[...t.files];t.value='';if(fs.length)dmFiles(fs);return}
+  if(t.id==='hdf'){const fs=[...t.files];t.value='';if(fs.length)hdFiles(fs);return}
   if(t.dataset&&t.dataset.impall){document.querySelectorAll(`[data-imp^="${t.dataset.impall}"]`).forEach(e=>e.checked=t.checked);dmImpCnt();return}
   if(t.dataset&&t.dataset.imp)dmImpCnt()});
-document.addEventListener('dragover',ev=>{if(tab==='dm'&&ev.dataTransfer&&[...ev.dataTransfer.types].includes('Files'))ev.preventDefault()});
-document.addEventListener('drop',ev=>{if(tab!=='dm'||!ev.dataTransfer||!ev.dataTransfer.files.length)return;ev.preventDefault();dmFiles([...ev.dataTransfer.files])});
+document.addEventListener('dragover',ev=>{if((tab==='dm'||tab==='hd')&&ev.dataTransfer&&[...ev.dataTransfer.types].includes('Files'))ev.preventDefault()});
+document.addEventListener('drop',ev=>{if((tab!=='dm'&&tab!=='hd')||!ev.dataTransfer||!ev.dataTransfer.files.length)return;ev.preventDefault();(tab==='hd'?hdFiles:dmFiles)([...ev.dataTransfer.files])});
 function dmRows(){
   const q=dmQ.trim().toUpperCase(),L=cat.map((c,i)=>({c,i})).filter(o=>(!dmK||(o.c.ncc||'MM')===dmK)&&(!q||String(o.c.ma).includes(q)||String(o.c.ten).toUpperCase().includes(q)));
   $('#dmN').textContent=L.length+' / '+cat.length+' mặt hàng';
@@ -1076,12 +1086,7 @@ document.addEventListener('click',ev=>{
   if(a==='nccok'){nccSave(t);return}
   if(a==='dmadd'){cat.unshift({ma:dmK&&dmK!=='MM'?nextMa(dmK):'',ten:'',dvt:'',dg:0,thue:dmK&&dmK!=='MM'?0:5,ncc:dmK&&dmK!=='MM'?dmK:''});dmQ='';if($('#dmQ'))$('#dmQ').value='';dmRows();$('#dmBody [data-k=ma]').focus()}
   if(a==='delinv'){if(t.dataset.sure){edI=edIdx();const rm=edI>=0?D(cur).hoadon.splice(edI,1)[0]:ed;persistDel(rm);$('#dlg').close();render();toast('Đã xóa hóa đơn')}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
-  if(a==='paste')textDlg('Dán hóa đơn từ PDF','Mở file PDF hóa đơn, bấm Ctrl+A rồi Ctrl+C, dán vào ô dưới. Dán được nhiều hóa đơn cùng lúc; hóa đơn đã có sẽ được thay bằng bản mới.',txt=>{
-    const L=parsePDFText(txt);if(!L.length){toast('Không đọc được hóa đơn nào');return}
-    const byDay={};for(const h of L){const d=h.ngay||cur,H=D(d).hoadon,i=H.findIndex(x=>key(x.so)===key(h.so));
-      if(i>=0){h.nhom=h.nhom||H[i].nhom;h.dungNgay=H[i].dungNgay||h.dungNgay;H[i]=h}else H.push(h);byDay[d]=1}
-    persistInvs(L);learn(L.flatMap(h=>h.items));$('#dlg').close();const d0=Object.keys(byDay)[0];
-    const gn=L.reduce((a,h)=>a+(giaLech(h)||[]).length,0);toast('Đã đọc '+L.length+' hóa đơn, '+L.reduce((a,h)=>a+h.items.length,0)+' món'+(gn?' · ⚠ '+gn+' món khác bảng giá':''));if(d0!==cur){cur=d0;subscribe()}else render()});
+  if(a==='paste')textDlg('Dán hóa đơn từ PDF','Mở file PDF hóa đơn, bấm Ctrl+A rồi Ctrl+C, dán vào ô dưới. Dán được nhiều hóa đơn cùng lúc; hóa đơn đã có sẽ được thay bằng bản mới.',impInvText);
   if(a==='pastebth')textDlg('Dán bảng tổng hợp','Chọn các dòng trong Excel (có cột số hóa đơn, số tiền, ghi chú), Ctrl+C rồi dán vào đây.',txt=>{const L=parseBTHText(txt);if(!L.length){toast('Không đọc được dòng nào');return}$('#dlg').close();setBTH(L,cur)});
   if(a==='clrbth'){if(t.dataset.sure){D(cur).bth=[];persistBTH(cur);render()}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='applybth'){let n=0;const chg=new Set();for(const r of compare(cur))if(r.h&&r.b){const p=r.p;if(p.nhom&&r.h.nhom!==p.nhom){r.h.nhom=p.nhom;n++;chg.add(r.h)}const nd=p.early?p.dung:cur;if((r.h.dungNgay||cur)!==nd){r.h.dungNgay=nd;n++;chg.add(r.h)}}if(chg.size)persistInvs([...chg]);render();toast('Đã cập nhật '+n+' thông tin theo bảng tổng hợp')}

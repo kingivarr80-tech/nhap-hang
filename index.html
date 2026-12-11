@@ -437,10 +437,10 @@ function subscribe(){
 function allInv(){const r=[];for(const d in days)for(const h of days[d].hoadon||[])r.push({...h,ngay:h.ngay||d});return r}
 function stats(day){
   const inv=allInv(),o={};
-  for(const g of [...GROUPS.map(g=>g.k),'','ALL'])o[g]={ncc:{},nccN:{},nhap:0,nhapN:0,dungNay:0,giaoTruoc:0,giaoTruocN:0,nhanTruoc:0,nhanTruocN:0,dung:0,ngayDung:{}};
+  for(const g of [...GROUPS.map(g=>g.k),'','ALL','BEP'])o[g]={ncc:{},nccN:{},nhap:0,nhapN:0,dungNay:0,giaoTruoc:0,giaoTruocN:0,nhanTruoc:0,nhanTruocN:0,dung:0,ngayDung:{}};
   for(const h of inv){
     const a=amt(h),g=h.nhom||'',dung=h.dungNgay||h.ngay;
-    for(const k of [g,'ALL']){const s=o[k];
+    for(const k of g==='CANTIN'?[g,'ALL']:[g,'ALL','BEP']){const s=o[k];
       if(h.ngay===day){s.nhap+=a;s.nhapN++;const nk=NK(h);s.ncc[nk]=(s.ncc[nk]||0)+a;s.nccN[nk]=(s.nccN[nk]||0)+1;if(dung>day){s.giaoTruoc+=a;s.giaoTruocN++;s.ngayDung[dung]=1}else s.dungNay+=a}
       if(dung===day&&h.ngay<day){s.nhanTruoc+=a;s.nhanTruocN++}
       if(dung===day)s.dung+=a;}
@@ -485,15 +485,18 @@ function rTQ(){
     if(CH||!(H.length||B.length));else h+=B.length?(bad?`<div class="alert"><div><b>${bad} hóa đơn chưa khớp</b> với bảng tổng hợp.</div><button class="btn sm" data-go="dc">Xem đối chiếu</button></div>`:`<div class="alert ok"><div><b>Khớp</b> toàn bộ ${cmp.length} hóa đơn với bảng tổng hợp.</div></div>`):`<div class="alert warn"><div>Chưa có bảng tổng hợp để đối chiếu.</div><button class="btn sm" data-go="bth">Nạp bảng tổng hợp</button></div>`;
     if(!CH&&H.length){const t=thang(cur),m=bgMap(t);if(m){let n=0,hn=0;for(const x of H){const l=giaLech(x)||[];n+=l.length;if(l.length)hn++}h+=n?`<div class="alert warn"><div><b>${n} món khác bảng giá</b> tháng ${tLabel(t)} (trong ${hn} hóa đơn).</div><button class="btn sm" data-go="bg">Xem bảng giá</button></div>`:`<div class="alert ok"><div>Giá các món hôm nay <b>đúng bảng giá</b> tháng ${tLabel(t)}.</div></div>`}else h+=`<div class="alert warn"><div>Chưa có bảng giá tháng ${tLabel(t)} để so giá.</div><button class="btn sm" data-go="bg">Nạp bảng giá</button></div>`}
     const bg={};let bt=0;for(const b of B){const p=parseNote(b.note,cur);bg[p.nhom]=(bg[p.nhom]||0)+(+b.tien||0);bt+=+b.tien||0}
-    const mm=k=>H.filter(x=>NK(x)==='MM'&&(k==='ALL'||(x.nhom||'')===k)).reduce((q,x)=>q+amt(x),0);
-    const cG=s.ALL.giaoTruoc>0,cN=s.ALL.nhanTruoc>0,cB=B.length>0,multi=Object.keys(s.ALL.ncc).some(k=>k!=='MM');
-    const RW=[...GROUPS,{k:''},{k:'ALL'}].filter(g=>{const x=s[g.k];return g.k==='ALL'||x.nhap||x.dung||x.nhanTruoc||(cB&&bg[g.k])});
-    const gd=Object.keys(s.ALL.ngayDung).sort().map(d=>wd(d)+' '+dmy(d)).join(', ')||'ngày mai';
-    h+=`<div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th class="n">Số HĐ</th><th class="n">Nhập hôm nay</th>${cG?`<th class="n">− Giao trước cho ${esc(gd)}</th>`:''}${cN?'<th class="n">+ Hàng giao trước từ hôm trước</th>':''}<th class="n">Dùng hôm nay</th>${cB?'<th class="n">Bảng tổng hợp</th><th class="n">Chênh lệch</th>':''}</tr></thead><tbody>`;
-    for(const g of RW){const x=s[g.k],T=g.k==='ALL',ne=Object.entries(x.ncc).filter(([k,v])=>v),nl=multi&&(ne.length>1||(ne[0]&&ne[0][0]!=='MM'))?ne.map(([k,v])=>`<small class="ncl">${esc(NN(k))} ${fm(v)}</small>`).join(''):'';
-      let cb='';if(cB){const a=mm(g.k),b=T?bt:(bg[g.k]||0),d=a-b;cb=`<td class="n">${b?fm(b):'–'}</td><td class="n"><span class="tag ${Math.abs(d)<=5?'ok':CH?'':'bad'}">${Math.abs(d)<=5?(d?'≈ '+fm(d):'Khớp'):(d>0?'+':'')+fm(d)}</span></td>`}
-      h+=`<tr class="${T?'tot':''}"><td>${T?'Tổng cộng':g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td><td class="n">${x.nhapN||'–'}</td><td class="n">${fm(x.nhap)}${nl}</td>${cG?`<td class="n">${x.giaoTruoc?'−'+fm(x.giaoTruoc):'–'}</td>`:''}${cN?`<td class="n">${x.nhanTruoc?'+'+fm(x.nhanTruoc):'–'}</td>`:''}<td class="n"><b>${fm(x.dung)}</b></td>${cb}</tr>`}
-    h+='</tbody></table></div>';
+    const mm=k=>H.filter(x=>NK(x)==='MM'&&(k==='BEP'?(x.nhom||'')!=='CANTIN':(x.nhom||'')===k)).reduce((q,x)=>q+amt(x),0);
+    const cB=B.length>0,multi=Object.keys(s.ALL.ncc).some(k=>k!=='MM');
+    const dayTbl=(RW,TK)=>{const cG=RW.some(g=>s[g.k].giaoTruoc>0),cN=RW.some(g=>s[g.k].nhanTruoc>0);
+    const gd=Object.keys(s[TK].ngayDung).sort().map(d=>wd(d)+' '+dmy(d)).join(', ')||'ngày mai';
+    let h=`<div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th class="n">Số HĐ</th><th class="n">Nhập hôm nay</th>${cG?`<th class="n">− Giao trước cho ${esc(gd)}</th>`:''}${cN?'<th class="n">+ Hàng giao trước từ hôm trước</th>':''}<th class="n">Dùng hôm nay</th>${cB?'<th class="n">Bảng tổng hợp</th><th class="n">Chênh lệch</th>':''}</tr></thead><tbody>`;
+    for(const g of RW){const x=s[g.k],T=g.k==='BEP',ne=Object.entries(x.ncc).filter(([k,v])=>v),nl=multi&&(ne.length>1||(ne[0]&&ne[0][0]!=='MM'))?ne.map(([k,v])=>`<small class="ncl">${esc(NN(k))} ${fm(v)}</small>`).join(''):'';
+      let cb='';if(cB){const a=mm(g.k),b=T?bt-(bg.CANTIN||0):(bg[g.k]||0),d=a-b;cb=`<td class="n">${b?fm(b):'–'}</td><td class="n"><span class="tag ${Math.abs(d)<=5?'ok':CH?'':'bad'}">${Math.abs(d)<=5?(d?'≈ '+fm(d):'Khớp'):(d>0?'+':'')+fm(d)}</span></td>`}
+      h+=`<tr class="${T?'tot':''}"><td>${T?'Tổng bếp trường':g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td><td class="n">${x.nhapN||'–'}</td><td class="n">${fm(x.nhap)}${nl}</td>${cG?`<td class="n">${x.giaoTruoc?'−'+fm(x.giaoTruoc):'–'}</td>`:''}${cN?`<td class="n">${x.nhanTruoc?'+'+fm(x.nhanTruoc):'–'}</td>`:''}<td class="n"><b>${fm(x.dung)}</b></td>${cb}</tr>`}
+    return h+'</tbody></table></div>'};
+    const has=k=>{const x=s[k];return x.nhap||x.dung||x.nhanTruoc||(cB&&bg[k])};
+    h+=dayTbl([...GROUPS.filter(g=>g.k!=='CANTIN'),{k:''},{k:'BEP'}].filter(g=>g.k==='BEP'||has(g.k)),'BEP');
+    if(has('CANTIN'))h+=`<h3 style="margin:18px 0 6px">Căn tin <span class="note" style="font-weight:500">· tính riêng, không cộng vào bếp trường</span></h3>`+dayTbl([{k:'CANTIN'}],'CANTIN');
     if(cB&&multi)h+='<p class="note">Chênh lệch = hóa đơn MM Mega Market đã nhập − bảng tổng hợp.</p>';
   }
   h+=weekHTML();
@@ -550,33 +553,38 @@ function weekHTML(){
   const dw=new Date(cur+'T00:00:00').getDay(),mon=addD(cur,-((dw+6)%7)),ds=[...Array(7)].map((_,i)=>addD(mon,i)),sun=ds[6];
   WKD=ds;
   const S=ds.map(d=>stats(d)),C=i=>ds[i]===cur?' wkcur':'',Z='<span class="note">–</span>';
-  const G=GROUPS.filter(g=>S.some(s=>s[g.k].nhap||s[g.k].dung));if(S.some(s=>s[''].nhap||s[''].dung))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
   const ck=(g,d,k)=>` data-wkc="${g}|${d}|${k}" title="Bấm để xem chi tiết"`;
-  const WN=NCC.map(x=>x.k).filter(k=>S.some(s=>s.ALL.ncc[k]));for(const s of S)for(const k in s.ALL.ncc)if(!WN.includes(k))WN.push(k);const multi=WN.length>1||(WN[0]&&WN[0]!=='MM');
-  const line=(lab,vals,cls,k,opt={})=>{const T=vals.reduce((a,b)=>a+b,0),TN=opt.n?opt.n.reduce((a,b)=>a+b,0):0;return `<tr class="${cls||''}"><td>${lab}</td>${vals.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck('ALL',ds[i],k):''}>${x?(opt.sign||'')+fm(x)+(opt.n?`<small class="wkn">${opt.n[i]} HĐ</small>`:''):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck('ALL','W',k):''}>${T?(opt.sign||'')+fm(T)+(opt.n?`<small class="wkn">${TN} HĐ</small>`:''):'–'}</td></tr>`};
-  let h=`<h2 style="margin-top:28px">Báo cáo tuần ${dmy(mon)} – ${dmy(sun)}/${sun.slice(0,4)}</h2>
-  <div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="wkprev">‹ Tuần trước</button><button class="btn sm" data-a="wknext">Tuần sau ›</button>${API&&ktTok&&choNo().un.length?'<button class="btn sm pri" data-a="dnopen">Lập ĐNTT tiền chợ</button>':''}
-  <span class="sp"></span><span class="note">Tiền dùng theo ngày dùng thật, phần dưới đối chiếu với tiền nhập. <b>Bấm vào số tiền để xem chi tiết</b>, bấm vào ngày để mở ngày đó.</span></div>
-  <div class="scroll"><table class="stack wk"><thead><tr><th>Tiền dùng</th>${ds.map((d,i)=>`<th class="n${C(i)}"><button class="wkd" data-wkday="${d}">${wd(d)}<br><small>${dmy(d)}</small></button></th>`).join('')}<th class="n">Cả tuần</th></tr></thead><tbody>`;
+  const tbl=(G,AK,first)=>{
+  const WN=NCC.map(x=>x.k).filter(k=>S.some(s=>s[AK].ncc[k]));for(const s of S)for(const k in s[AK].ncc)if(!WN.includes(k))WN.push(k);const multi=WN.length>1||(WN[0]&&WN[0]!=='MM');
+  const line=(lab,vals,cls,k,opt={})=>{const T=vals.reduce((a,b)=>a+b,0),TN=opt.n?opt.n.reduce((a,b)=>a+b,0):0;return `<tr class="${cls||''}"><td>${lab}</td>${vals.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck(AK,ds[i],k):''}>${x?(opt.sign||'')+fm(x)+(opt.n?`<small class="wkn">${opt.n[i]} HĐ</small>`:''):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck(AK,'W',k):''}>${T?(opt.sign||'')+fm(T)+(opt.n?`<small class="wkn">${TN} HĐ</small>`:''):'–'}</td></tr>`};
+  let h=`<div class="scroll"><table class="stack wk"><thead><tr><th>Tiền dùng</th>${ds.map((d,i)=>`<th class="n${C(i)}"><button class="wkd" data-wkday="${d}">${wd(d)}<br><small>${dmy(d)}</small></button></th>`).join('')}<th class="n">Cả tuần</th></tr></thead><tbody>`;
   for(const g of G){const v=S.map(s=>s[g.k].dung),mx=Math.max(...v,1),T=v.reduce((a,b)=>a+b,0);
     h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${v.map((x,i)=>`<td class="n${C(i)}${x?' wkc':''}"${x?ck(g.k,ds[i],'dung'):''} style="${x?`background:color-mix(in srgb,${g.c} ${Math.round(6+x/mx*22)}%,transparent)`:''}">${x?fm(x):Z}</td>`).join('')}<td class="n${T?' wkc':''}"${T?ck(g.k,'W','dung'):''}><b>${fm(T)}</b></td></tr>`}
-  const V=S.map(s=>s.ALL.dung),T=V.reduce((a,b)=>a+b,0),mx=Math.max(...V,1),nd=V.filter(x=>x).length;
-  h+=line('Tổng dùng',V,'tot','dung');
-  h+=`<tr class="wksec"><td colspan="${ds.length+2}">Đối chiếu với tiền nhập theo hóa đơn</td></tr>`;
-  h+=line('Tiền nhập theo hóa đơn',S.map(s=>s.ALL.nhap),'wknh','nhap',{n:S.map(s=>s.ALL.nhapN)});
-  if(multi)for(const k of WN)h+=line('<span class="wkncc">'+esc(NN(k))+'</span>',S.map(s=>s.ALL.ncc[k]||0),'wknc','nhap|'+k,{n:S.map(s=>s.ALL.nccN[k]||0)});
-  if(S.some(s=>s.ALL.giaoTruoc||s.ALL.nhanTruoc)){h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s.ALL.giaoTruoc),'wkgt','giao',{sign:'−'});
-  h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s.ALL.nhanTruoc),'wkgt','nhan',{sign:'+'})}
+  const V=S.map(s=>s[AK].dung),T=V.reduce((a,b)=>a+b,0),mx=Math.max(...V,1),nd=V.filter(x=>x).length;
+  if(G.length>1)h+=line(AK==='BEP'?'Tổng dùng bếp trường':'Tổng dùng',V,'tot','dung');
+  const gt=S.some(s=>s[AK].giaoTruoc||s[AK].nhanTruoc);
+  if(gt||multi){h+=`<tr class="wksec"><td colspan="${ds.length+2}">Đối chiếu với tiền nhập theo hóa đơn</td></tr>`;
+  h+=line('Tiền nhập theo hóa đơn',S.map(s=>s[AK].nhap),'wknh','nhap',{n:S.map(s=>s[AK].nhapN)})}
+  if(multi)for(const k of WN)h+=line('<span class="wkncc">'+esc(NN(k))+'</span>',S.map(s=>s[AK].ncc[k]||0),'wknc','nhap|'+k,{n:S.map(s=>s[AK].nccN[k]||0)});
+  if(gt){h+=line('− Giao trước <span class="note">cho hôm sau</span>',S.map(s=>s[AK].giaoTruoc),'wkgt','giao',{sign:'−'});
+  h+=line('+ Giao trước <span class="note">từ hôm trước</span>',S.map(s=>s[AK].nhanTruoc),'wkgt','nhan',{sign:'+'})}
   for(const k of (WN.length?WN:['MM'])){
    const dnm=[...new Set(ds.map(d0=>DN[NKEY(d0,k)]&&DN[NKEY(d0,k)].ma).filter(Boolean))];
-   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán theo bộ phận${multi?' · '+esc(NN(k)):''}<span class="ttlg">${[k===(WN.length?WN:['MM'])[0]?'✓ đã TT · ○ chưa TT (bấm để đổi)':'',dnm.length?'⧗ đang trình ký '+dnm.map(esc).join(', '):''].filter(Boolean).join(' · ')}${isAdmin()&&ds.some(d0=>DN[NKEY(d0,k)]&&!TTN[NKEY(d0,k)])?` <button class="btn sm" data-dnpaid="${k}" title="Chuyển các ô đang trình ký (⧗) trong tuần này sang Đã thanh toán">✓ Đã TT hết các ô ⧗</button>`:''}</span></td></tr>`;
+   h+=`<tr class="wksec"><td colspan="${ds.length+2}">Thanh toán${G.length>1?' theo bộ phận':''}${multi?' · '+esc(NN(k)):''}<span class="ttlg">${[first&&k===(WN.length?WN:['MM'])[0]?'✓ đã TT · ○ chưa TT (bấm để đổi)':'',dnm.length?'⧗ đang trình ký '+dnm.map(esc).join(', '):''].filter(Boolean).join(' · ')}${first&&isAdmin()&&ds.some(d0=>DN[NKEY(d0,k)]&&!TTN[NKEY(d0,k)])?` <button class="btn sm" data-dnpaid="${k}" title="Chuyển các ô đang trình ký (⧗) trong tuần này sang Đã thanh toán">✓ Đã TT hết các ô ⧗</button>`:''}</span></td></tr>`;
    for(const g of G){const v=ds.map((d,i)=>(S[i][g.k]||{ncc:{}}).ncc[k]||0);if(!v.some(x=>x))continue;let nd=0,ok=0;
     const cells=ds.map((d0,i)=>{const x=v[i];if(!x)return `<td class="n${C(i)}">${Z}</td>`;nd++;const day=NKEY(d0,k),q=TTK(d0,k,g.k),paid=isTT(d0,k,g.k),whole=!!TTN[day],inf=TTN[day]||TTN[q];if(paid)ok++;
      if(DN[day]&&!paid)return `<td class="n${C(i)}"><a class="ttb s dn" href="${KT_URL}" target="_blank" rel="noopener" title="${esc(DN[day].ma)} đang trình ký. Kế toán xác nhận đã chi thì tự chuyển Đã TT">⧗ ${fm(x)}</a></td>`;
      return `<td class="n${C(i)}"><button class="ttb s${paid?' on':''}" data-ttd="${whole?day:q}" title="${paid?esc((whole?'Cả ngày · ':'')+'Đánh dấu bởi '+(inf.nguoi||'')+(inf.luc?' lúc '+fmTime(inf.luc):'')+' · bấm để bỏ'):'Chưa thanh toán · bấm để đánh dấu đã thanh toán'}">${paid?'✓':'○'} ${fm(x)}</button></td>`}).join('');
     h+=`<tr class="wktt"><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${cells}<td class="n"><span class="tag ${ok===nd?'ok':'bad'}">${ok}/${nd} ngày</span></td></tr>`}}
-  h+=`<tr class="wkbar"><td class="note">Biểu đồ tiền dùng</td>${V.map((x,i)=>`<td class="${C(i).trim()}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
-  h+='</tbody></table></div>';
+  if(G.length>1)h+=`<tr class="wkbar"><td class="note">Biểu đồ tiền dùng</td>${V.map((x,i)=>`<td class="${C(i).trim()}"><div class="wkb">${x?`<i style="height:${Math.max(4,Math.round(x/mx*100))}%"></i>`:''}</div></td>`).join('')}<td class="n note">${nd?'TB/ngày<br><b>'+fm(T/nd)+'</b>':''}</td></tr>`;
+  return h+'</tbody></table></div>'};
+  const G=GROUPS.filter(g=>g.k!=='CANTIN'&&S.some(s=>s[g.k].nhap||s[g.k].dung));if(S.some(s=>s[''].nhap||s[''].dung))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
+  let h=`<h2 style="margin-top:28px">Báo cáo tuần ${dmy(mon)} – ${dmy(sun)}/${sun.slice(0,4)}</h2>
+  <div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="wkprev">‹ Tuần trước</button><button class="btn sm" data-a="wknext">Tuần sau ›</button>${API&&ktTok&&choNo().un.length?'<button class="btn sm pri" data-a="dnopen">Lập ĐNTT tiền chợ</button>':''}
+  <span class="sp"></span><span class="note">Tiền dùng theo ngày dùng thật, phần dưới đối chiếu với tiền nhập. <b>Bấm vào số tiền để xem chi tiết</b>, bấm vào ngày để mở ngày đó.</span></div>`;
+  h+=tbl(G,'BEP',true);
+  const GC=GROUPS.filter(g=>g.k==='CANTIN');
+  if(S.some(s=>s.CANTIN.nhap||s.CANTIN.dung))h+=`<h3 style="margin:22px 0 6px">Căn tin <span class="note" style="font-weight:500">· tính riêng, không cộng vào bếp trường</span></h3>`+tbl(GC,'CANTIN',false);
   return h}
 // ---------- báo cáo chi phí tháng ----------
 let BCT='',BCD={},BCX={};
@@ -590,26 +598,26 @@ function rBC(){
   let h=`<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="bcprev">‹ Tháng trước</button><h2 style="margin:0">Chi phí chợ tháng ${tLabel(t)}</h2><button class="btn sm" data-a="bcnext">Tháng sau ›</button><span class="sp"></span>${Array.isArray(L0)&&L0.length?'<button class="btn sm" data-a="bccopy">Sao chép bảng (dán vào Excel)</button><button class="btn sm" data-a="bcprint">In</button>':''}<button class="btn sm" data-a="bcre">Tải lại</button></div>`;
   if(L0===undefined)bcLoad(t);
   if(!Array.isArray(BCD[t])){$('#s-bc').innerHTML=h+(BCD[t]===null?'<div class="empty">Không tải được dữ liệu tháng. Bấm “Tải lại”.</div>':'<div class="empty">Đang tải dữ liệu tháng '+tLabel(t)+'…</div>');return}
-  const A=BCD[t],U=A.filter(x=>thang(x.dungNgay||x.ngay)===t),N=A.filter(x=>thang(x.ngay)===t);
-  if(!U.length&&!N.length){$('#s-bc').innerHTML=h+'<div class="empty">Tháng '+tLabel(t)+' chưa có hóa đơn nào.</div>';return}
-  BCX={U,N};
+  const A0=BCD[t],A=A0.filter(x=>(x.nhom||'')!=='CANTIN'),AC=A0.filter(x=>x.nhom==='CANTIN'),U=A.filter(x=>thang(x.dungNgay||x.ngay)===t),N=A.filter(x=>thang(x.ngay)===t);
+  if(!U.length&&!N.length&&!AC.length){$('#s-bc').innerHTML=h+'<div class="empty">Tháng '+tLabel(t)+' chưa có hóa đơn nào.</div>';return}
+  BCX={U:A0.filter(x=>thang(x.dungNgay||x.ngay)===t),N:A0.filter(x=>thang(x.ngay)===t)};
   const sum=L=>L.reduce((a,x)=>a+amt(x),0),T=sum(U),dd=[...new Set(U.map(x=>x.dungNgay||x.ngay))].sort(),TN=sum(N);
-  const G=[...GROUPS];if(U.some(x=>!x.nhom))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
+  const G=GROUPS.filter(g=>g.k!=='CANTIN');if(U.some(x=>!x.nhom))G.push({k:'',n:'Chưa chọn nhóm',c:'#8a949e'});
   const KS=NCC.map(x=>x.k).filter(k=>A.some(x=>NK(x)===k));for(const x of A)if(!KS.includes(NK(x)))KS.push(NK(x));const multi=KS.length>1||KS[0]!=='MM';
   // thanh toán theo ngày nhập + NCC
   const P={};for(const x of N){const q=NKEY(x.ngay,NK(x)),o=P[q]||(P[q]={k:NK(x),d:x.ngay,v:0,pv:0}),a=amt(x);o.v+=a;if(isTT(x.ngay,NK(x),x.nhom||''))o.pv+=a}
   const PV=Object.values(P).reduce((a,o)=>a+o.pv,0);
   const cell=(v,spec,extra)=>`<td class="n${v?' wkc':''}"${v?` data-bcc="${spec}"`:''}${extra||''}>${v?fm(v):'<span class="note">–</span>'}</td>`;
-  h+=`<div class="bck"><div class="hi"><span class="note">Tổng chi phí (theo ngày dùng)</span><b>${fm(T)}</b></div><div><span class="note">Số hóa đơn</span><b>${U.length}</b></div><div><span class="note">Số ngày có chi</span><b>${dd.length}</b></div><div><span class="note">Trung bình mỗi ngày</span><b>${dd.length?fm(T/dd.length):0}</b></div><div><span class="note">Tiền nhập theo ngày hóa đơn</span><b>${fm(TN)}</b></div><div><span class="note">Đã thanh toán / chưa</span><b><span style="color:var(--ok)">${fm(PV)}</span> <small class="note">/ ${fm(TN-PV)}</small></b></div></div>`;
+  h+=`<div class="bck"><div class="hi"><span class="note">Chi phí bếp trường (theo ngày dùng)${AC.length?' · không gồm Căn tin':''}</span><b>${fm(T)}</b></div><div><span class="note">Số hóa đơn</span><b>${U.length}</b></div><div><span class="note">Số ngày có chi</span><b>${dd.length}</b></div><div><span class="note">Trung bình mỗi ngày</span><b>${dd.length?fm(T/dd.length):0}</b></div><div><span class="note">Tiền nhập theo ngày hóa đơn</span><b>${fm(TN)}</b></div><div><span class="note">Đã thanh toán / chưa</span><b><span style="color:var(--ok)">${fm(PV)}</span> <small class="note">/ ${fm(TN-PV)}</small></b></div></div>`;
   // 1. theo nhóm
   h+=`<h2>Chi phí theo nhóm${multi?' và nhà cung cấp':''}</h2><div class="scroll"><table class="stack bc" id="bcG"><thead><tr><th>Nhóm</th>${multi?KS.map(k=>`<th class="n">${esc(NN(k))}</th>`).join(''):''}<th class="n">Tổng chi phí</th><th class="n">Số HĐ</th><th class="n">%</th><th style="width:22%"></th></tr></thead><tbody>`;
   const mx=Math.max(1,...G.map(g=>sum(U.filter(x=>(x.nhom||'')===g.k))));
   for(const g of G){const L=U.filter(x=>(x.nhom||'')===g.k),v=sum(L);if(!v&&!L.length)continue;
     h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${multi?KS.map(k=>cell(sum(L.filter(x=>NK(x)===k)),g.k+'|'+k)).join(''):''}${cell(v,g.k+'|',' style="font-weight:800"')}<td class="n">${L.length}</td><td class="n">${T?(v/T*100).toFixed(1):0}</td><td><div class="bcbar" style="--gc:${g.c};width:${Math.round(v/mx*100)}%"></div></td></tr>`}
-  h+=`<tr class="tot"><td>Tổng cộng</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'ALL|'+k)).join(''):''}${cell(T,'ALL|')}<td class="n">${U.length}</td><td class="n">100</td><td></td></tr></tbody></table></div>`;
+  h+=`<tr class="tot"><td>Tổng bếp trường</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'BEP|'+k)).join(''):''}${cell(T,'BEP|')}<td class="n">${U.length}</td><td class="n">100</td><td></td></tr></tbody></table></div>`;
   // 1b. phân bổ dùng chung
   {const C=U.filter(x=>(x.nhom||'')==='CHUNG'),VC=sum(C),P0=pbOf(),ps=GR4.reduce((a,g)=>a+P0[g.k],0),WR=N.concat(U).filter((x,i,a)=>a.indexOf(x)===i&&isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');
-   if(VC||WR.length){let al=0;const rowsA=GR4.map((g,i)=>{const own=sum(U.filter(x=>(x.nhom||'')===g.k));let a=i===GR4.length-1?VC-al:Math.round(VC*P0[g.k]/(ps||100));al+=a;return{g,own,a}});
+   if(VC||WR.length){let al=0;const rowsA=GR4.map((g,i)=>{const own=sum(BCX.U.filter(x=>(x.nhom||'')===g.k));let a=i===GR4.length-1?VC-al:Math.round(VC*P0[g.k]/(ps||100));al+=a;return{g,own,a}});
     h+=`<h2>Phân bổ chi phí dùng chung <span class="note">${C.length} HĐ · ${fm(VC)}đ (${[...new Set(C.map(x=>NN(NK(x))))].join(', ')||'–'})</span></h2>`;
     if(WR.length)h+=`<div class="alert"><div><b>${WR.length} hóa đơn ${esc([...new Set(WR.map(x=>NN(NK(x))))].join(', '))}</b> đang ghi vào nhóm riêng, chưa tính vào phần dùng chung.</div>${RO()?'':'<button class="btn sm" data-a="bcmvchung">Chuyển sang Dùng chung</button>'}</div>`;
     h+=`<div class="scroll"><table class="stack bc" id="bcA"><thead><tr><th>Nhóm</th><th class="n">Tỷ lệ %</th><th class="n">Chi phí riêng</th><th class="n">Phân bổ dùng chung</th><th class="n">Tổng sau phân bổ</th></tr></thead><tbody>`;
@@ -618,12 +626,12 @@ function rBC(){
     h+=`<div class="bar"><span class="note">Tỷ lệ áp dụng cho mọi tháng. Tổng tỷ lệ nên bằng 100%; dòng cuối tự nhận phần lẻ để khớp tổng.${Object.keys(PB).length?'':' Chưa đặt tỷ lệ nên đang chia đều.'}</span><span class="sp"></span>${isAdmin()?'<button class="btn sm pri" data-a="bcpbsave">Lưu tỷ lệ</button>':''}</div>`}}
   // 2. theo ngày
   h+=`<h2>Chi phí từng ngày</h2><div class="scroll"><table class="stack bc" id="bcD"><thead><tr><th>Ngày dùng</th>${G.map(g=>`<th class="n">${esc(g.n)}</th>`).join('')}<th class="n">Tổng</th></tr></thead><tbody>`;
-  for(const d of dd){const L=U.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${G.map(g=>cell(sum(L.filter(x=>(x.nhom||'')===g.k)),g.k+'||'+d)).join('')}${cell(sum(L),'ALL||'+d,' style="font-weight:800"')}</tr>`}
-  h+=`<tr class="tot"><td>Cả tháng</td>${G.map(g=>cell(sum(U.filter(x=>(x.nhom||'')===g.k)),g.k+'|')).join('')}${cell(T,'ALL|')}</tr></tbody></table></div>`;
+  for(const d of dd){const L=U.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${G.map(g=>cell(sum(L.filter(x=>(x.nhom||'')===g.k)),g.k+'||'+d)).join('')}${cell(sum(L),'BEP||'+d,' style="font-weight:800"')}</tr>`}
+  h+=`<tr class="tot"><td>Cả tháng</td>${G.map(g=>cell(sum(U.filter(x=>(x.nhom||'')===g.k)),g.k+'|')).join('')}${cell(T,'BEP|')}</tr></tbody></table></div>`;
   // 3. thanh toán theo NCC
   h+=`<h2>Thanh toán theo nhà cung cấp</h2><p class="lead">Tính theo ngày trên hóa đơn (ngày nhập hàng), vì nhà cung cấp tính tiền theo ngày giao.</p><div class="scroll"><table class="stack bc" id="bcP"><thead><tr><th>Nhà cung cấp</th><th class="n">Tiền nhập</th><th class="n">Đã thanh toán</th><th class="n">Chưa thanh toán</th><th>Ngày chưa thanh toán</th></tr></thead><tbody>`;
   for(const k of KS){const O=Object.values(P).filter(o=>o.k===k);if(!O.length)continue;const v=O.reduce((a,o)=>a+o.v,0),pv=O.reduce((a,o)=>a+o.pv,0),un=O.filter(o=>o.pv<o.v).sort((a,b)=>a.d<b.d?-1:1);
-    h+=`<tr><td>${nTag(k)}${esc(NN(k))}</td>${cell(v,'ALL|'+k+'||n')}<td class="n" style="color:var(--ok)">${pv?fm(pv):'–'}</td><td class="n">${v-pv?'<b>'+fm(v-pv)+'</b>':'<span class="tag ok">Đã đủ</span>'}</td><td class="note">${un.map(o=>dmy(o.d)).join(', ')}</td></tr>`}
+    h+=`<tr><td>${nTag(k)}${esc(NN(k))}</td>${cell(v,'BEP|'+k+'||n')}<td class="n" style="color:var(--ok)">${pv?fm(pv):'–'}</td><td class="n">${v-pv?'<b>'+fm(v-pv)+'</b>':'<span class="tag ok">Đã đủ</span>'}</td><td class="note">${un.map(o=>dmy(o.d)).join(', ')}</td></tr>`}
   h+=`<tr class="tot"><td>Tổng</td><td class="n">${fm(TN)}</td><td class="n">${fm(PV)}</td><td class="n">${fm(TN-PV)}</td><td></td></tr></tbody></table></div>`;
   if(Math.abs(TN-T)>1)h+=`<p class="note">Tiền nhập khác tổng chi phí ${fm(Math.abs(TN-T))} vì có hàng giao trước qua ranh giới tháng (nhập tháng này dùng tháng sau hoặc ngược lại).</p>`;
   // 4. mặt hàng
@@ -632,12 +640,19 @@ function rBC(){
   if(R.length){h+=`<h2>Mặt hàng chi nhiều nhất <span class="note">${R.length} mặt hàng</span></h2><div class="scroll"><table class="stack bc" id="bcM"><thead><tr><th class="n">#</th><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Tổng SL</th><th class="n">Số lần mua</th><th class="n">Thành tiền</th><th class="n">%</th></tr></thead><tbody>`;
     R.slice(0,BCX.all?R.length:20).forEach((o,i)=>{h+=`<tr><td class="n note">${i+1}</td><td>${esc(o.ma)}</td><td>${esc(o.ten)}</td><td>${esc(o.dvt||'')}</td><td class="n">${fq(o.sl)}</td><td class="n">${o.n}</td><td class="n"><b>${fm(o.tt)}</b></td><td class="n note">${TT?(o.tt/TT*100).toFixed(1):0}</td></tr>`});
     h+=`</tbody></table></div>${R.length>20?`<div class="bar"><button class="btn sm" data-a="bcall">${BCX.all?'Thu gọn (20 món)':'Xem tất cả '+R.length+' mặt hàng'}</button></div>`:''}`}
+  if(AC.length){const UC=AC.filter(x=>thang(x.dungNgay||x.ngay)===t),NC=AC.filter(x=>thang(x.ngay)===t),TC=sum(UC),NCt=sum(NC),ddc=[...new Set(UC.map(x=>x.dungNgay||x.ngay))].sort(),KC=[...new Set(AC.map(x=>NK(x)))];
+    let pv=0;for(const x of NC)if(isTT(x.ngay,NK(x),'CANTIN'))pv+=amt(x);
+    h+=`<h2 style="margin-top:32px">Căn tin <span class="note">· tính riêng, không cộng vào bếp trường</span></h2>`;
+    h+=`<div class="bck"><div class="hi"><span class="note">Chi phí Căn tin (theo ngày dùng)</span><b>${fm(TC)}</b></div><div><span class="note">Số hóa đơn</span><b>${UC.length}</b></div><div><span class="note">Số ngày có chi</span><b>${ddc.length}</b></div><div><span class="note">Tiền nhập theo ngày hóa đơn</span><b>${fm(NCt)}</b></div><div><span class="note">Đã thanh toán / chưa</span><b><span style="color:var(--ok)">${fm(pv)}</span> <small class="note">/ ${fm(NCt-pv)}</small></b></div></div>`;
+    h+=`<div class="scroll"><table class="stack bc" id="bcC"><thead><tr><th>Ngày dùng</th>${KC.length>1?KC.map(k=>`<th class="n">${esc(NN(k))}</th>`).join(''):''}<th class="n">Chi phí Căn tin</th></tr></thead><tbody>`;
+    for(const d of ddc){const L=UC.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${KC.length>1?KC.map(k=>cell(sum(L.filter(x=>NK(x)===k)),'CANTIN|'+k+'|'+d)).join(''):''}${cell(sum(L),'CANTIN||'+d,' style="font-weight:800"')}</tr>`}
+    h+=`<tr class="tot"><td>Cả tháng</td>${KC.length>1?KC.map(k=>cell(sum(UC.filter(x=>NK(x)===k)),'CANTIN|'+k)).join(''):''}${cell(TC,'CANTIN|')}</tr></tbody></table></div>`}
   h+='<p class="note">Chi phí tính theo <b>ngày dùng</b> (hàng giao trước tính vào ngày được dùng). Bấm vào số tiền để xem từng hóa đơn, bấm vào ngày để mở ngày đó.</p>';
   const all=BCX.all;$('#s-bc').innerHTML=h;BCX.all=all;
 }
-function bcDlg(spec){const [g,k,d,n]=spec.split('|');const L=(n?BCX.N:BCX.U).filter(x=>(g==='ALL'||(x.nhom||'')===g)&&(!k||NK(x)===k)&&(!d||(x.dungNgay||x.ngay)===d));
-  WKX={g:'ALL',d:'W',k:n?'nhap':'dung',L,t:(n?'Tiền nhập':'Chi phí')+(k?' · '+NN(k):'')+' · '+(g==='ALL'?'Tất cả nhóm':g?GN(g):'Chưa chọn nhóm')+' · '+(d?wd(d)+' '+dmy(d)+'/'+d.slice(0,4):'tháng '+tLabel(BCT))};wkDraw()}
-function bcTSV(){return ['bcG','bcA','bcD','bcP','bcM'].map(id=>{const tb=document.getElementById(id);if(!tb)return'';return [...tb.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')}).filter(Boolean).join('\n\n')}
+function bcDlg(spec){const [g,k,d,n]=spec.split('|');const L=(n?BCX.N:BCX.U).filter(x=>(g==='ALL'||(g==='BEP'?(x.nhom||'')!=='CANTIN':(x.nhom||'')===g))&&(!k||NK(x)===k)&&(!d||(x.dungNgay||x.ngay)===d));
+  WKX={g:'ALL',d:'W',k:n?'nhap':'dung',L,t:(n?'Tiền nhập':'Chi phí')+(k?' · '+NN(k):'')+' · '+(g==='ALL'?'Tất cả nhóm':g==='BEP'?'Bếp trường':g?GN(g):'Chưa chọn nhóm')+' · '+(d?wd(d)+' '+dmy(d)+'/'+d.slice(0,4):'tháng '+tLabel(BCT))};wkDraw()}
+function bcTSV(){return ['bcG','bcA','bcD','bcP','bcM','bcC'].map(id=>{const tb=document.getElementById(id);if(!tb)return'';return [...tb.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')}).filter(Boolean).join('\n\n')}
 document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]');if(c){bcDlg(c.dataset.bcc);return}
   const b=ev.target.closest('[data-bcday]');if(b){cur=b.dataset.bcday;document.querySelector('#tabs [data-t=tq]').click();subscribe();return}
   const a=ev.target.closest('[data-a^="bc"]');if(!a)return;const k=a.dataset.a;
@@ -651,12 +666,12 @@ document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]')
 let WKD=[],WKX=null,wkV='hd';
 const WKK={dung:'Tiền dùng',nhap:'Tiền nhập theo hóa đơn',giao:'Giao trước (hàng dùng cho hôm sau)',nhan:'Nhận giao trước (từ hôm trước)'};
 function wkList(g,d,k,nc){const days=d==='W'?WKD:[d];
-  return allInv().filter(h=>{const u=h.dungNgay||h.ngay,n=h.ngay;if(g!=='ALL'&&(h.nhom||'')!==g)return false;if(nc&&NK(h)!==nc)return false;
+  return allInv().filter(h=>{const u=h.dungNgay||h.ngay,n=h.ngay;if(g==='BEP'?(h.nhom||'')==='CANTIN':g!=='ALL'&&(h.nhom||'')!==g)return false;if(nc&&NK(h)!==nc)return false;
     return days.some(x=>k==='dung'?u===x:k==='nhap'?n===x:k==='giao'?(n===x&&u>x):(u===x&&n<x))})
   .sort((a,b)=>(a.dungNgay||a.ngay).localeCompare(b.dungNgay||b.ngay)||a.ngay.localeCompare(b.ngay)||(a.nhom||'').localeCompare(b.nhom||'')||String(a.so).localeCompare(String(b.so)))}
 function wkDlg(g,d,k,nc){WKX={g,d,k,nc};wkDraw()}
 function wkDraw(){const {g,d,k,nc}=WKX,L=WKX.L||wkList(g,d,k,nc),T=L.reduce((a,h)=>a+amt(h),0);
-  const gn=g==='ALL'?'Tất cả nhóm':g?GN(g):'Chưa chọn nhóm',dn=d==='W'?'cả tuần '+dmy(WKD[0])+' – '+dmy(WKD[6]):wd(d)+' '+dmy(d)+'/'+d.slice(0,4);
+  const gn=g==='ALL'?'Tất cả nhóm':g==='BEP'?'Bếp trường (không gồm Căn tin)':g?GN(g):'Chưa chọn nhóm',dn=d==='W'?'cả tuần '+dmy(WKD[0])+' – '+dmy(WKD[6]):wd(d)+' '+dmy(d)+'/'+d.slice(0,4);
   let b='';
   if(wkV==='hd'){
     b=`<div class="scroll" style="max-height:60vh"><table class="it"><thead><tr><th style="width:24px"></th><th>Số HĐ</th><th>Ngày HĐ</th><th>Dùng ngày</th><th>Nhóm</th><th class="n">Số món</th><th class="n">Thành tiền</th></tr></thead><tbody>`;

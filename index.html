@@ -731,7 +731,7 @@ function rBTH(){
   <div class="bar" ${RO()?'hidden':''}><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">Chọn file Excel<input type="file" id="xls" accept=".xlsx" hidden></label><button class="btn" data-a="pastebth">Dán từ Excel</button><button class="btn" data-a="imgbth">📷 Dán / chọn hình</button>${B.length?'<button class="btn dang" data-a="clrbth">Xóa bảng ngày này</button>':''}</div>`;
   if(!B.length){$('#s-bth').innerHTML=h+'<div class="empty">Chưa có bảng tổng hợp cho ngày '+esc(dmy(cur))+'.</div>';return}
   h+=`<div class="scroll"><table class="stack"><thead><tr><th>Số HĐ</th><th class="n">Số tiền</th><th>Ghi chú</th><th>Hiểu là</th>${RO()?'':'<th style="width:60px"></th>'}</tr></thead><tbody>`;
-  let t=0;for(const [i,b] of B.entries()){const p=parseNote(b.note,cur);t+=+b.tien||0;h+=`<tr><td>${esc(pad(b.so))}</td><td class="n">${fm(b.tien)}</td><td>${esc(b.note)}</td><td>${gTag(p.nhom)} ${p.early?`<span class="tag early">Giao trước · ${esc(wd(p.dung))} ${esc(dmy(p.dung))}</span>`:''}</td>${RO()?'':`<td><button class="btn sm dang" data-a="delbth" data-i="${i}" title="Xóa dòng này" aria-label="Xóa dòng ${esc(pad(b.so))}">✕</button></td>`}</tr>`}
+  let t=0;for(const [i,b] of B.entries()){const p=parseNote(b.note,cur);t+=+b.tien||0;h+=`<tr><td>${esc(pad(b.so))}</td><td class="n">${fm(b.tien)}</td><td>${esc(b.note)}</td><td>${RO()?'':`<button class="btn sm" data-a="nhombth" data-i="${i}" title="Chọn nhóm / giao trước" style="padding:2px 6px;border-style:dashed">`}${gTag(p.nhom)} ${p.early?`<span class="tag early">Giao trước · ${esc(wd(p.dung))} ${esc(dmy(p.dung))}</span>`:''}${RO()?'':' ✎</button>'}</td>${RO()?'':`<td><button class="btn sm dang" data-a="delbth" data-i="${i}" title="Xóa dòng này" aria-label="Xóa dòng ${esc(pad(b.so))}">✕</button></td>`}</tr>`}
   h+=`<tr class="tot"><td>Tổng cộng</td><td class="n">${fm(t)}</td><td></td><td></td>${RO()?'':'<td></td>'}</tr></tbody></table></div>`;
   $('#s-bth').innerHTML=h;
 }
@@ -1036,11 +1036,27 @@ function bthFromRows(rows){
   return{out,date};
 }
 function setBTH(list,date){
+  {const d0=date||cur,old={};for(const b of D(d0).bth||[])old[key(b.so)]=b;
+    for(const b of list){const o=old[key(b.so)];if(!o)continue;const pn=parseNote(b.note,d0),po=parseNote(o.note,d0);if(!pn.nhom&&po.nhom)b.note=bthNote(b.note,po.nhom,!pn.early&&po.early?bthWd(o.note):pn.early?bthWd(b.note):'')}}
   const d=date||cur,nk=new Set(list.map(b=>key(b.so)).filter(Boolean)),kept=(D(d).bth||[]).filter(b=>!key(b.so)||!nk.has(key(b.so)));
   D(d).bth=[...kept,...list];persistBTH(d);
   if(d!==cur){cur=d;subscribe()}else render();
   toast('Đã nạp '+list.length+' dòng bảng tổng hợp ngày '+dmy(d)+(kept.length?' · giữ nguyên '+kept.length+' dòng đã có':''));
 }
+// ghi nhóm / giao trước vào ghi chú (để mọi chỗ đọc ghi chú đều hiểu, và lưu cùng bảng)
+function bthWd(note){const u=String(note||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');if(!/GIAO\s*TRUOC/.test(u))return'';const m=u.match(/\b(T[2-7]|CN)\b/);return m?m[1]:'+1'}
+function bthNote(old,nhom,w){let u=String(old||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/Đ/g,'D');
+  u=u.replace(/\(\s*GIAO\s*TRUOC[^)]*\)|GIAO\s*TRUOC(\s*THUC\s*DON)?(\s*(T\s*[2-7]|CN)\b)?/g,' ').replace(/CAP\s*1\s*2\s*3|MAM\s*NON|CAN\s*TIN|NHAN\s*VIEN/g,' ').replace(/\(\s*\)/g,' ').replace(/^[\s,;\-]+|[\s,;\-]+$/g,'').replace(/\s+/g,' ');
+  const G={CAP123:'CAP 123',MAMNON:'MAM NON',CANTIN:'CAN TIN',NHANVIEN:'NHAN VIEN'}[nhom]||'';
+  return [G,u,w?'(GIAO TRUOC'+(w==='+1'?'':' THUC DON '+w)+')':''].filter(Boolean).join(' ')}
+function nhomDlg(i){const b=D(cur).bth[i];if(!b)return;const p=parseNote(b.note,cur),cw=p.early?bthWd(b.note):'';
+  let o='<option value="">Không, dùng trong ngày</option>';for(let k=1;k<=7;k++){const d=addD(cur,k),t=wd(d);o+=`<option value="${t}" ${cw===t||(cw==='+1'&&k===1)?'selected':''}>Giao trước cho ${t} ${dmy(d)}</option>`}
+  $('#dlg').innerHTML=`<div class="dh"><h3>Hóa đơn ${esc(pad(b.so))} · ${fm(b.tien)}đ</h3><span class="sp"></span><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div><div class="db">
+  <label class="note">Nhóm</label><select class="in" id="nbN"><option value="">Chưa chọn nhóm</option>${GROUPS.filter(g=>g.k!=='CHUNG').map(g=>`<option value="${g.k}" ${p.nhom===g.k?'selected':''}>${esc(g.n)}</option>`).join('')}</select>
+  <label class="note" style="display:block;margin-top:12px">Giao trước</label><select class="in" id="nbW">${o}</select>
+  <p class="note" style="margin-top:12px">Ghi chú hiện tại: ${esc(b.note)||'(trống)'}</p></div>
+  <div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" data-a="nhomsave" data-i="${i}">Lưu</button></div>`;
+  $('#dlg').showModal()}
 function textDlg(title,hint,onOk){
   $('#dlg').innerHTML=`<div class="dh"><h3>${esc(title)}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div><div class="db"><p class="note">${hint}</p><textarea class="in" id="ta" placeholder="Dán vào đây…"></textarea></div><div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" id="taOk">Đọc dữ liệu</button></div>`;
   $('#taOk').onclick=()=>onOk($('#ta').value);$('#dlg').showModal();
@@ -1226,7 +1242,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.del!=null){ed.items.splice(+t.dataset.del,1);readHead();drawEd();edCheck();return}
   const a=t.dataset.a;if(!a)return;
   if(a==='close')$('#dlg').close();
-  if(RO()&&['new','newncc','paste','saveinv','delinv','pastebth','imgbth','imgsave','clrbth','delbth','applybth','chot','mochot'].includes(a)){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
+  if(RO()&&['new','newncc','paste','saveinv','delinv','pastebth','imgbth','imgsave','clrbth','delbth','nhombth','nhomsave','applybth','chot','mochot'].includes(a)){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
   if(a==='new')openEd(-1);
   if(a==='newncc'){openEd.k=(NCC.find(x=>x.k!=='MM')||{}).k||'';openEd(-1)}
   if(a==='catall'){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}readHead();const L=ed.items.filter(i=>i.ten||i.ma);const [n,u]=catPut(L,ed.ncc);$('#dlg').querySelectorAll('tr[data-r]').forEach(r=>{const it=ed.items[+r.dataset.r];if(it&&it.ma)r.querySelector('[data-f=ma]').value=it.ma});toast(catMsg(n,u,!L.length));return}
@@ -1261,6 +1277,8 @@ document.addEventListener('click',ev=>{
   if(a==='imgagain')imgDlg();
   if(a==='imgsave'){imgRead();const L=IMG.rows.map(r=>({so:pad(r.so),tien:+r.tien||0,note:String(r.note||'').trim()})).filter(r=>r.so);const d=IMG.date||cur;
     if(!L.length){toast('Chưa có dòng nào có số hóa đơn');return}$('#dlg').close();setBTH(L,d)}
+  if(a==='nhombth'){nhomDlg(+t.dataset.i);return}
+  if(a==='nhomsave'){const b=D(cur).bth[+t.dataset.i];if(!b)return;b.note=bthNote(b.note,$('#nbN').value,$('#nbW').value);$('#dlg').close();persistBTH(cur);render();toast('Đã lưu nhóm cho hóa đơn '+pad(b.so));return}
   if(a==='delbth'){const B=D(cur).bth,i=+t.dataset.i;if(!B[i])return;if(t.dataset.sure){const so=pad(B[i].so);B.splice(i,1);persistBTH(cur);render();toast('Đã xóa dòng '+so+' khỏi bảng tổng hợp')}else{t.dataset.sure=1;t.textContent='Xóa?'}return}
   if(a==='clrbth'){if(t.dataset.sure){D(cur).bth=[];persistBTH(cur);render()}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='applybth'){let n=0;const chg=new Set();for(const r of compare(cur))if(r.h&&r.b){const p=r.p;if(p.nhom&&r.h.nhom!==p.nhom){r.h.nhom=p.nhom;n++;chg.add(r.h)}const nd=p.early?p.dung:cur;if((r.h.dungNgay||cur)!==nd){r.h.dungNgay=nd;n++;chg.add(r.h)}}if(chg.size)persistInvs([...chg]);render();toast('Đã cập nhật '+n+' thông tin theo bảng tổng hợp')}

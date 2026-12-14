@@ -1046,33 +1046,73 @@ function textDlg(title,hint,onOk){
   $('#taOk').onclick=()=>onOk($('#ta').value);$('#dlg').showModal();
 }
 // ---- đọc bảng tổng hợp từ hình (OCR) ----
-function ocrLines(data){
+function ocrLines(data,dx=0,dy=0){
   const out=[];
   for(const b of (data&&data.blocks)||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){
-    const w=(l.words||[]).filter(x=>String(x.text||'').trim()).map(x=>({t:String(x.text).trim(),x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1}));
+    const w=(l.words||[]).filter(x=>String(x.text||'').trim()).map(x=>({t:String(x.text).trim(),x0:x.bbox.x0+dx,x1:x.bbox.x1+dx,y0:x.bbox.y0+dy,y1:x.bbox.y1+dy}));
     if(w.length)out.push(w)}
   if(!out.length)for(const s of String((data&&data.text)||'').split(/\r?\n/)){const c=s.split(/\t|\s{2,}/).filter(x=>x.trim());if(c.length)out.push(c.map(t=>({t:t.trim()})))}
   return out;
 }
+// xóa đường kẻ bảng (đoạn tối dài) và dấu tam giác xanh của Excel, đổi sang ảnh xám; trả về vị trí các đường kẻ dọc để đọc từng cột
+function imgClean(px,w,h){
+  const n=w*h,g=new Uint8Array(n),gr=new Uint8Array(n);
+  for(let i=0;i<n;i++){const r=px[i*4],gg=px[i*4+1],b=px[i*4+2];g[i]=(r*299+gg*587+b*114)/1000;gr[i]=gg>r+25&&gg>b+20}
+  const L=Math.max(20,Math.round(Math.max(w,h)/45)),kill=new Uint8Array(n),vx=[];let top=h,bot=0;
+  for(let y=0;y<h;y++){let s=-1;for(let x=0;x<=w;x++){const d=x<w&&g[y*w+x]<140;if(d&&s<0)s=x;if(!d&&s>=0){if(x-s>=L)for(let k=s;k<x;k++)kill[y*w+k]=1;s=-1}}}
+  for(let x=0;x<w;x++){let s=-1;for(let y=0;y<=h;y++){const d=y<h&&g[y*w+x]<140;if(d&&s<0)s=y;if(!d&&s>=0){if(y-s>=L){for(let k=s;k<y;k++)kill[k*w+x]=1;if(y-s>=3*L){vx.push(x);top=Math.min(top,s);bot=Math.max(bot,y)}}s=-1}}}
+  for(let i=0;i<n;i++){const v=kill[i]||gr[i]?255:g[i];px[i*4]=px[i*4+1]=px[i*4+2]=v;px[i*4+3]=255}
+  const xs=[];for(const x of vx)if(!xs.length||x-xs[xs.length-1].b>2)xs.push({a:x,b:x});else xs[xs.length-1].b=x;
+  return{xs:xs.map(c=>(c.a+c.b)/2),top,bot};
+}
+// các vùng cần đọc: phần trên bảng + từng cột giữa hai đường kẻ dọc
+function imgRegions(t,w,h,k){if(!t||t.xs.length<3)return[null];const R=[],X=[0,...t.xs.map(x=>x*k),w],T=t.top*k,B=Math.min(h,t.bot*k+2);
+  if(T>24)R.push({left:0,top:0,width:w,height:Math.round(T)});
+  for(let i=0;i+1<X.length;i++){const l=Math.round(X[i]+3),r=Math.round(X[i+1]-3);if(r-l>12)R.push({left:l,top:Math.round(T),width:r-l,height:Math.round(B-T)})}
+  if(h-B>24)R.push({left:0,top:Math.round(B),width:w,height:Math.round(h-B)});return R}
 function bthFromOcr(lines){
   const DIG=s=>{const z=s.replace(/\s/g,'');const d=(z.match(/\d/g)||[]).length;return z.length&&d/z.length>=.6?z.replace(/[OoDQ]/g,'0').replace(/[lI|!i\]\[]/g,'1').replace(/[Ss]/g,'5').replace(/B/g,'8').replace(/Z/g,'2'):null};
-  const out=[],seen={},dates={};let tong=0;
-  for(const ws of lines){
-    // gom từ thành ô theo khoảng trắng giữa các chữ
-    const hs=ws.filter(w=>w.y1!=null).map(w=>w.y1-w.y0).sort((a,b)=>a-b),lh=hs.length?hs[hs.length>>1]:0,cells=[];
+  const DT=/^(0?[1-9]|[12]\d|3[01])[\/.\-:](0?[1-9]|1[0-2])[\/.\-:](\d{4}|\d{2})$/,isDate=s=>DT.test(s);
+  const EDGE=/^['"`‘’“”_—~:;,.\-]+|['"`‘’“”_—~:;,\-]+$/g;
+  // tách chữ thành mẩu: bỏ ký tự kẻ bảng, tách số tiền dính ngày (vd 119,17513/12/2026)
+  const toks=s=>{const o=[];for(let t of String(s).replace(/[|\[\](){}<>]/g,' ').replace(/([A-Za-zÀ-ỹ])[.,:;]*(?=\d{5})/g,'$1 ').split(/\s+/)){t=t.replace(EDGE,'');if(!t)continue;
+    if(!isDate(t)&&/\d[\/.\-:]\d{1,2}[\/.\-:]\d{2,4}/.test(t)){let done=0;
+      for(let i=1;i<t.length&&!done;i++)for(let j=t.length;j>i&&!done;j--){const a=t.slice(0,i),m=t.slice(i,j),z=t.slice(j);
+        if(isDate(m)&&(!z||!/^\d/.test(z))&&(/^\d{1,3}([.,]\d{3})+$/.test(a)||!/\d$/.test(a))){o.push(a.replace(EDGE,''),m);if(z)o.push(z.replace(EDGE,''));done=1}}
+      if(done)continue}
+    o.push(t)}return o.filter(Boolean)};
+  const U=s=>String(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/Đ/g,'D');
+  const med=a=>{a=a.slice().sort((x,y)=>x-y);return a.length?a[a.length>>1]:0};
+  const soOf=ws=>{for(const w of ws)for(const t of toks(w.t)){if(isDate(t))continue;const d=DIG(t);if(d&&/^\d{5,8}$/.test(d)){const i=Math.max(0,w.t.indexOf(t));return{x0:w.x0==null?null:w.x0+(w.x1-w.x0)*i/Math.max(1,w.t.length)}}}return null};
+  const isTong=ws=>{const u=U(ws.map(w=>w.t).join(' '));return /NG\s*C[O0]NG/.test(u)||(/^\W*T[O0]NG(\s|$)/.test(u)&&!/^\W*T[O0]NG\s*H[O0]P/.test(u))};
+  const yc=w=>w.y0==null?null:(w.y0+w.y1)/2,wh=med(lines.flat().filter(w=>w.y0!=null).map(w=>w.y1-w.y0))||0;
+  let tong=0,tDate='';const dates={},out=[],seen={};
+  const numOf=t=>{if(isDate(t))return 0;let d=DIG(t);if(!d)return 0;if(!/^\d{1,3}([.,]\d{3})+$/.test(d))d=d.replace(/[.,]\d{1,2}$/,'');return +d.replace(/\D/g,'')||0};
+  // tiêu đề "... NGÀY 13.12.2026"
+  for(const ws of lines){const u=U(ws.map(w=>w.t).join(' ')),m=u.match(/NGAY\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})/);if(m&&!tDate)tDate=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+  let anc=lines.filter(ws=>soOf(ws)&&!isTong(ws)).map(ws=>({ws:ws.slice(),y:med(ws.map(yc).filter(v=>v!=null)),x:soOf(ws).x0}));
+  // số HĐ thật nằm thẳng một cột; số lạc chỗ khác (vd ô TỔNG gộp) không tính là dòng
+  if(anc.length>=3&&wh){const mx=med(anc.map(a=>a.x??0));anc=anc.filter(a=>a.x==null||Math.abs(a.x-mx)<wh*3)}
+  const tongs=lines.filter(isTong);
+  for(const ws of tongs)for(const w of ws)for(const t of toks(w.t)){const z=numOf(t);if(z>tong)tong=z}
+  const tY=tongs.map(ws=>med(ws.map(yc).filter(v=>v!=null)));
+  // chữ nằm lệch dòng (ghi chú, ô gộp) gắn vào dòng hóa đơn gần nhất theo chiều dọc
+  if(wh&&anc.length){const ys=anc.map(a=>a.y).sort((a,b)=>a-b),gp=[];for(let k=1;k<ys.length;k++)gp.push(ys[k]-ys[k-1]);
+    const T=gp.length?Math.min(med(gp)*.6,wh*3):wh*1.6;
+    for(const ws of lines){if(anc.some(a=>a.ws.includes(ws[0]))||tongs.includes(ws))continue;
+      for(const w of ws){const y=yc(w);if(y==null)continue;
+        if(tY.some(t=>Math.abs(t-y)<wh)){for(const t of toks(w.t)){const z=numOf(t);if(z>tong)tong=z}continue}
+        let b=null,bd=1e9;for(const a of anc){const d=Math.abs(a.y-y);if(d<bd){bd=d;b=a}}
+        if(b&&bd<T)b.ws.push(w)}}
+    for(const a of anc)a.ws.sort((p,q)=>(p.x0??0)-(q.x0??0));}
+  for(const a of anc){const ws=a.ws;
+    const lh=med(ws.filter(w=>w.y1!=null).map(w=>w.y1-w.y0)),cells=[];
     for(let k=0;k<ws.length;k++){const w=ws[k],p=ws[k-1];
-      const brk=!p||w.x0==null||!lh||(w.x0-p.x1)>lh*.9;
-      if(brk)cells.push(w.t);else cells[cells.length-1]+=' '+w.t}
-    // tách tiếp trong một ô: số, ngày và chữ đứng sát nhau
-    const isDate=s=>/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}$/.test(s);
+      if(!p||w.x0==null||!lh||(w.x0-p.x1)>lh*.9)cells.push(w.t);else cells[cells.length-1]+=' '+w.t}
     const C=[];for(const c of cells){let last=null;
-      for(let tk of c.split(/\s+/)){tk=tk.replace(/^[|\[\](){}'"`‘’“”_—]+|[|\[\](){}'"`‘’“”_—]+$/g,'');if(!tk)continue;
-        const ty=isDate(tk)?'d':DIG(tk)!=null?'n':'t';
+      for(const tk of toks(c)){const ty=isDate(tk)?'d':DIG(tk)!=null?'n':'t';
         if(last&&last.ty===ty&&(ty==='t'||(ty==='n'&&(/[.,]$/.test(last.s)||/^[.,]/.test(tk)||(/^\d{1,3}([.,]\d{3})+$/.test(DIG(last.s))&&/^\d{3}$/.test(DIG(tk)))))))last.s+=(ty==='t'?' ':'')+tk;
-        else{last={ty,s:tk};C.push(last)}}
-      if(last)last.end=1}
-    const u=C.map(c=>c.s).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-    if(/T[O0]NG\s*C[O0]NG|^\s*T[O0]NG\b/.test(u)){for(const c of C)if(c.ty==='n'){const z=+DIG(c.s).replace(/[.,]\d{1,2}$/,'').replace(/\D/g,'');if(z>tong)tong=z}continue}
+        else{last={ty,s:tk};C.push(last)}}}
     let iSo=-1,best=0;
     for(let j=0;j<C.length;j++){if(C[j].ty!=='n')continue;const d=DIG(C[j].s);if(!/^\d{5,8}$/.test(d))continue;
       const sc=(d.length===8?3:d.length>=6?2:1)+(/^0/.test(d)?1:0);if(sc>best){best=sc;iSo=j}}
@@ -1080,15 +1120,17 @@ function bthFromOcr(lines){
     const so=pad(DIG(C[iSo].s));if(seen[key(so)])continue;
     let tien=0,note=[],date='';
     for(let j=iSo+1;j<C.length;j++){const c=C[j];
-      if(c.ty==='d'){const m=c.s.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);const y=m[3].length===2?'20'+m[3]:m[3];if(!date)date=y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');continue}
-      if(c.ty==='n'&&!tien&&!note.length){let d=DIG(c.s);if(!/^\d{1,3}([.,]\d{3})+$/.test(d))d=d.replace(/[.,]\d{1,2}$/,'');const z=+d.replace(/\D/g,'');if(z){tien=z;continue}}
+      if(c.ty==='d'){const m=c.s.match(DT);const y=m[3].length===2?'20'+m[3]:m[3];if(!date)date=y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');continue}
+      if(c.ty==='n'&&!tien&&!note.length){const z=numOf(c.s);if(z){tien=z;continue}}
       if(c.ty==='t'&&/HO\s*KINH/i.test(c.s))continue;
+      if(c.ty==='n'&&(DIG(c.s).replace(/\D/g,'').length>=4))continue; // số lớn (ô TỔNG gộp) không phải ghi chú
       if(c.ty==='t'||note.length)note.push(c.s);
     }
     if(date)dates[date]=(dates[date]||0)+1;
-    seen[key(so)]=1;out.push({so,tien,note:note.join(' ').replace(/\s+/g,' ').trim()});
+    seen[key(so)]=1;out.push({so,tien,note:note.join(' ').replace(/\s+/g,' ').trim(),y:a.y});
   }
-  const date=Object.keys(dates).sort((a,b)=>dates[b]-dates[a])[0]||'';
+  out.sort((p,q)=>(p.y||0)-(q.y||0));out.forEach(r=>delete r.y);
+  const date=tDate||Object.keys(dates).sort((a,b)=>dates[b]-dates[a])[0]||'';
   return{out,date,tong};
 }
 const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';let tessW=null,IMG={rows:[],date:'',tong:0,url:''};
@@ -1097,8 +1139,13 @@ async function loadTess(prog){if(tessW)return tessW;
   const w=await Tesseract.createWorker(['vie','eng'],1,{logger:m=>prog&&prog(m)});
   await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return tessW=w}
 async function imgCanvas(f){let b;try{b=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){b=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('không mở được hình này'));i.src=URL.createObjectURL(f)})}
-  const w=b.width,h=b.height,k=w<2200?Math.min(3,2200/w):w>3200?3200/w:1,c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);return c}
+  const w=b.width,h=b.height,k=w<2200?Math.min(3,2200/w):w>3200?3200/w:1,kb=Math.min(1,k),ku=k/kb;
+  // làm sạch ở cỡ gốc (hoặc đã thu nhỏ), rồi phóng to cho dễ đọc
+  const o=document.createElement('canvas');o.width=Math.round(w*kb);o.height=Math.round(h*kb);const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);ox.imageSmoothingQuality='high';ox.drawImage(b,0,0,o.width,o.height);
+  let tb=null;try{const id=ox.getImageData(0,0,o.width,o.height);tb=imgClean(id.data,o.width,o.height);ox.putImageData(id,0,0)}catch(e){tb=null}
+  const c=document.createElement('canvas');c.width=Math.round(o.width*ku);c.height=Math.round(o.height*ku);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(o,0,0,c.width,c.height);
+  return{c,regs:imgRegions(tb,c.width,c.height,ku)}}
 function imgDlg(){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
   if(IMG.url)URL.revokeObjectURL(IMG.url);IMG={rows:[],date:'',tong:0,url:''};
   $('#dlg').innerHTML=`<div class="dh"><h3>Đọc bảng tổng hợp từ hình</h3><span class="sp"></span><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div><div class="db" id="imgB">
@@ -1121,11 +1168,13 @@ function imgFromData(dt){if(!dt)return;
 async function imgClip(){try{const it=await navigator.clipboard.read();for(const c of it){const ty=c.types.find(t=>/^image\//.test(t));if(ty){imgRun(await c.getType(ty));return}}toast('Bộ nhớ tạm chưa có hình nào')}catch(e){toast('Trình duyệt không cho đọc bộ nhớ tạm, hãy bấm vào ô rồi dán')}}
 async function imgRun(f){const S=t=>{const e=$('#imgS');if(e)e.textContent=t};
   if(IMG.url)URL.revokeObjectURL(IMG.url);IMG.url=URL.createObjectURL(f);
-  try{S('Đang chuẩn bị hình…');const c=await imgCanvas(f);
-    const st={'loading tesseract core':'Đang tải bộ đọc chữ (lần đầu hơi lâu)…','loading language traineddata':'Đang tải dữ liệu chữ Việt (lần đầu hơi lâu)…','initializing api':'Đang khởi động bộ đọc chữ…','recognizing text':'Đang đọc chữ trong hình…'};
-    const w=await loadTess(m=>S((st[m.status]||'Đang chuẩn bị…')+(m.progress>0&&m.progress<1?' '+Math.round(m.progress*100)+'%':'')));
-    S('Đang đọc chữ trong hình…');const {data}=await w.recognize(c,{},{blocks:true,text:true});
-    const {out,date,tong}=bthFromOcr(ocrLines(data));
+  try{S('Đang chuẩn bị hình…');const {c,regs}=await imgCanvas(f);
+    const st={'loading tesseract core':'Đang tải bộ đọc chữ (lần đầu hơi lâu)…','loading language traineddata':'Đang tải dữ liệu chữ Việt (lần đầu hơi lâu)…','initializing api':'Đang khởi động bộ đọc chữ…','recognizing text':''};
+    const w=await loadTess(m=>{if(m.status!=='recognizing text')S((st[m.status]||'Đang chuẩn bị…')+(m.progress>0&&m.progress<1?' '+Math.round(m.progress*100)+'%':''))});
+    const L=[];let n=0;
+    for(const r of regs){n++;let src=c;if(r){src=document.createElement('canvas');src.width=r.width;src.height=r.height;src.getContext('2d').drawImage(c,r.left,r.top,r.width,r.height,0,0,r.width,r.height)}
+      S('Đang đọc chữ trong hình…'+(regs.length>1?' ('+n+'/'+regs.length+')':''));const {data}=await w.recognize(src,{},{blocks:true,text:true});L.push(...ocrLines(data,r?r.left:0,r?r.top:0))}
+    const {out,date,tong}=bthFromOcr(L);
     if(!$('#dlg').open)return;
     if(!out.length){S('Không đọc được dòng nào có số hóa đơn. Thử ảnh rõ hơn, chụp thẳng, hoặc dùng "Dán từ Excel".');return}
     IMG.rows=out;IMG.date=date||cur;IMG.tong=tong;imgDraw();

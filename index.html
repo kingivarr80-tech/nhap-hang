@@ -38,6 +38,10 @@ main{padding:22px 0 60px}
 h2{font-size:20px;margin:28px 0 10px;font-weight:800}
 h2:first-child{margin-top:0}
 .lead{color:var(--mut);margin:0 0 14px;font-size:15px}
+.imgz{border:2px dashed var(--line);border-radius:12px;padding:22px 14px;text-align:center;color:var(--mut);font-size:15px;margin:10px 0;outline:none;min-height:70px}
+.imgz:focus,.imgz.on{border-color:var(--pri,#2563eb);color:var(--ink)}
+.imgp{max-width:100%;max-height:60vh;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.it tr.ibad td{background:#fef2f2}
 .wk th,.wk td{white-space:nowrap}.wk td.wkcur{font-weight:700;border-left:2px solid #85ced1;border-right:2px solid #85ced1}.wk th.wkcur{background:#85ced1;border-left:2px solid #85ced1;border-right:2px solid #85ced1}
 .wkd{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;text-align:right;line-height:1.25}.wkd:hover{text-decoration:underline}.wkd small{font-weight:500;color:var(--mut,#6b7280)}
 .wk td.wkc{cursor:pointer}.wk td.wkc:hover{outline:2px solid var(--ink,#111);outline-offset:-2px}
@@ -723,8 +727,8 @@ function rMH(){
 }
 function rBTH(){
   const B=D(cur).bth;
-  let h=`<p class="lead">Nạp file Excel "Tổng hợp hóa đơn" của ngày, hoặc dán các dòng copy từ Excel (cột: Số HĐ, Số tiền, Ngày, Ghi chú). Ghi chú có "GIAO TRUOC THUC DON T5" sẽ được hiểu là giao trước cho thứ 5.</p>
-  <div class="bar" ${RO()?'hidden':''}><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">Chọn file Excel<input type="file" id="xls" accept=".xlsx" hidden></label><button class="btn" data-a="pastebth">Dán từ Excel</button>${B.length?'<button class="btn dang" data-a="clrbth">Xóa bảng ngày này</button>':''}</div>`;
+  let h=`<p class="lead">Nạp file Excel "Tổng hợp hóa đơn" của ngày, hoặc dán các dòng copy từ Excel (cột: Số HĐ, Số tiền, Ngày, Ghi chú), hoặc bấm <b>Dán / chọn hình</b> để đọc từ ảnh chụp bảng. Ghi chú có "GIAO TRUOC THUC DON T5" sẽ được hiểu là giao trước cho thứ 5.</p>
+  <div class="bar" ${RO()?'hidden':''}><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">Chọn file Excel<input type="file" id="xls" accept=".xlsx" hidden></label><button class="btn" data-a="pastebth">Dán từ Excel</button><button class="btn" data-a="imgbth">📷 Dán / chọn hình</button>${B.length?'<button class="btn dang" data-a="clrbth">Xóa bảng ngày này</button>':''}</div>`;
   if(!B.length){$('#s-bth').innerHTML=h+'<div class="empty">Chưa có bảng tổng hợp cho ngày '+esc(dmy(cur))+'.</div>';return}
   h+=`<div class="scroll"><table class="stack"><thead><tr><th>Số HĐ</th><th class="n">Số tiền</th><th>Ghi chú</th><th>Hiểu là</th></tr></thead><tbody>`;
   let t=0;for(const b of B){const p=parseNote(b.note,cur);t+=+b.tien||0;h+=`<tr><td>${esc(pad(b.so))}</td><td class="n">${fm(b.tien)}</td><td>${esc(b.note)}</td><td>${gTag(p.nhom)} ${p.early?`<span class="tag early">Giao trước · ${esc(wd(p.dung))} ${esc(dmy(p.dung))}</span>`:''}</td></tr>`}
@@ -1041,6 +1045,116 @@ function textDlg(title,hint,onOk){
   $('#dlg').innerHTML=`<div class="dh"><h3>${esc(title)}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div><div class="db"><p class="note">${hint}</p><textarea class="in" id="ta" placeholder="Dán vào đây…"></textarea></div><div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" id="taOk">Đọc dữ liệu</button></div>`;
   $('#taOk').onclick=()=>onOk($('#ta').value);$('#dlg').showModal();
 }
+// ---- đọc bảng tổng hợp từ hình (OCR) ----
+function ocrLines(data){
+  const out=[];
+  for(const b of (data&&data.blocks)||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){
+    const w=(l.words||[]).filter(x=>String(x.text||'').trim()).map(x=>({t:String(x.text).trim(),x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1}));
+    if(w.length)out.push(w)}
+  if(!out.length)for(const s of String((data&&data.text)||'').split(/\r?\n/)){const c=s.split(/\t|\s{2,}/).filter(x=>x.trim());if(c.length)out.push(c.map(t=>({t:t.trim()})))}
+  return out;
+}
+function bthFromOcr(lines){
+  const DIG=s=>{const z=s.replace(/\s/g,'');const d=(z.match(/\d/g)||[]).length;return z.length&&d/z.length>=.6?z.replace(/[OoDQ]/g,'0').replace(/[lI|!i\]\[]/g,'1').replace(/[Ss]/g,'5').replace(/B/g,'8').replace(/Z/g,'2'):null};
+  const out=[],seen={},dates={};let tong=0;
+  for(const ws of lines){
+    // gom từ thành ô theo khoảng trắng giữa các chữ
+    const hs=ws.filter(w=>w.y1!=null).map(w=>w.y1-w.y0).sort((a,b)=>a-b),lh=hs.length?hs[hs.length>>1]:0,cells=[];
+    for(let k=0;k<ws.length;k++){const w=ws[k],p=ws[k-1];
+      const brk=!p||w.x0==null||!lh||(w.x0-p.x1)>lh*.9;
+      if(brk)cells.push(w.t);else cells[cells.length-1]+=' '+w.t}
+    // tách tiếp trong một ô: số, ngày và chữ đứng sát nhau
+    const isDate=s=>/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}$/.test(s);
+    const C=[];for(const c of cells){let last=null;
+      for(let tk of c.split(/\s+/)){tk=tk.replace(/^[|\[\](){}'"`‘’“”_—]+|[|\[\](){}'"`‘’“”_—]+$/g,'');if(!tk)continue;
+        const ty=isDate(tk)?'d':DIG(tk)!=null?'n':'t';
+        if(last&&last.ty===ty&&(ty==='t'||(ty==='n'&&(/[.,]$/.test(last.s)||/^[.,]/.test(tk)||(/^\d{1,3}([.,]\d{3})+$/.test(DIG(last.s))&&/^\d{3}$/.test(DIG(tk)))))))last.s+=(ty==='t'?' ':'')+tk;
+        else{last={ty,s:tk};C.push(last)}}
+      if(last)last.end=1}
+    const u=C.map(c=>c.s).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    if(/T[O0]NG\s*C[O0]NG|^\s*T[O0]NG\b/.test(u)){for(const c of C)if(c.ty==='n'){const z=+DIG(c.s).replace(/[.,]\d{1,2}$/,'').replace(/\D/g,'');if(z>tong)tong=z}continue}
+    let iSo=-1,best=0;
+    for(let j=0;j<C.length;j++){if(C[j].ty!=='n')continue;const d=DIG(C[j].s);if(!/^\d{5,8}$/.test(d))continue;
+      const sc=(d.length===8?3:d.length>=6?2:1)+(/^0/.test(d)?1:0);if(sc>best){best=sc;iSo=j}}
+    if(iSo<0)continue;
+    const so=pad(DIG(C[iSo].s));if(seen[key(so)])continue;
+    let tien=0,note=[],date='';
+    for(let j=iSo+1;j<C.length;j++){const c=C[j];
+      if(c.ty==='d'){const m=c.s.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);const y=m[3].length===2?'20'+m[3]:m[3];if(!date)date=y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');continue}
+      if(c.ty==='n'&&!tien&&!note.length){let d=DIG(c.s);if(!/^\d{1,3}([.,]\d{3})+$/.test(d))d=d.replace(/[.,]\d{1,2}$/,'');const z=+d.replace(/\D/g,'');if(z){tien=z;continue}}
+      if(c.ty==='t'&&/HO\s*KINH/i.test(c.s))continue;
+      if(c.ty==='t'||note.length)note.push(c.s);
+    }
+    if(date)dates[date]=(dates[date]||0)+1;
+    seen[key(so)]=1;out.push({so,tien,note:note.join(' ').replace(/\s+/g,' ').trim()});
+  }
+  const date=Object.keys(dates).sort((a,b)=>dates[b]-dates[a])[0]||'';
+  return{out,date,tong};
+}
+const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';let tessW=null,IMG={rows:[],date:'',tong:0,url:''};
+async function loadTess(prog){if(tessW)return tessW;
+  if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=()=>no(new Error('không tải được bộ đọc chữ, kiểm tra mạng'));document.head.appendChild(s)});
+  const w=await Tesseract.createWorker(['vie','eng'],1,{logger:m=>prog&&prog(m)});
+  await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return tessW=w}
+async function imgCanvas(f){let b;try{b=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){b=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('không mở được hình này'));i.src=URL.createObjectURL(f)})}
+  const w=b.width,h=b.height,k=w<2200?Math.min(3,2200/w):w>3200?3200/w:1,c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);return c}
+function imgDlg(){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
+  if(IMG.url)URL.revokeObjectURL(IMG.url);IMG={rows:[],date:'',tong:0,url:''};
+  $('#dlg').innerHTML=`<div class="dh"><h3>Đọc bảng tổng hợp từ hình</h3><span class="sp"></span><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div><div class="db" id="imgB">
+  <p class="note">Chụp màn hình bảng Excel rồi dán vào ô dưới (Ctrl+V), hoặc chọn ảnh có sẵn / chụp ảnh tờ giấy. Ảnh chụp màn hình đọc chuẩn nhất; ảnh chụp giấy nên chụp thẳng, đủ sáng. Bạn sẽ được xem và sửa trước khi lưu.</p>
+  <div class="imgz" id="imgZ" contenteditable="true" spellcheck="false">Bấm vào đây rồi dán hình (Ctrl+V, hoặc giữ tay chọn Dán), hay kéo thả ảnh vào</div>
+  <div class="bar"><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">📷 Chọn / chụp ảnh<input type="file" id="imgF" accept="image/*" hidden></label>${navigator.clipboard&&navigator.clipboard.read?'<button class="btn" data-a="imgclip">Dán hình đã sao chép</button>':''}</div>
+  <p class="note" id="imgS"></p></div><div class="df"><span class="sp"></span><button class="btn" data-a="close">Hủy</button></div>`;
+  const z=$('#imgZ');z.addEventListener('paste',ev=>{ev.preventDefault();ev.stopPropagation();imgFromData(ev.clipboardData)});
+  z.addEventListener('input',()=>{z.textContent='Bấm vào đây rồi dán hình (Ctrl+V, hoặc giữ tay chọn Dán), hay kéo thả ảnh vào'});
+  z.addEventListener('dragover',ev=>{ev.preventDefault();z.classList.add('on')});z.addEventListener('dragleave',()=>z.classList.remove('on'));
+  z.addEventListener('drop',ev=>{ev.preventDefault();z.classList.remove('on');imgFromData(ev.dataTransfer)});
+  $('#imgF').addEventListener('change',ev=>{const f=ev.target.files[0];if(f)imgRun(f)});
+  if(!$('#dlg').open)$('#dlg').showModal();
+}
+function imgFromData(dt){if(!dt)return;
+  const f=[...(dt.files||[])].find(x=>/^image\//.test(x.type))||[...(dt.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).find(Boolean);
+  const txt=dt.getData&&dt.getData('text/plain');
+  if(txt){const L=parseBTHText(txt);if(L.length){IMG.rows=L.map(r=>({...r}));IMG.date=cur;IMG.tong=0;imgDraw('Đã lấy '+L.length+' dòng từ chữ copy trong Excel (không cần đọc hình).');return}}
+  if(f)imgRun(f);else toast('Không thấy hình trong nội dung vừa dán')}
+async function imgClip(){try{const it=await navigator.clipboard.read();for(const c of it){const ty=c.types.find(t=>/^image\//.test(t));if(ty){imgRun(await c.getType(ty));return}}toast('Bộ nhớ tạm chưa có hình nào')}catch(e){toast('Trình duyệt không cho đọc bộ nhớ tạm, hãy bấm vào ô rồi dán')}}
+async function imgRun(f){const S=t=>{const e=$('#imgS');if(e)e.textContent=t};
+  if(IMG.url)URL.revokeObjectURL(IMG.url);IMG.url=URL.createObjectURL(f);
+  try{S('Đang chuẩn bị hình…');const c=await imgCanvas(f);
+    const st={'loading tesseract core':'Đang tải bộ đọc chữ (lần đầu hơi lâu)…','loading language traineddata':'Đang tải dữ liệu chữ Việt (lần đầu hơi lâu)…','initializing api':'Đang khởi động bộ đọc chữ…','recognizing text':'Đang đọc chữ trong hình…'};
+    const w=await loadTess(m=>S((st[m.status]||'Đang chuẩn bị…')+(m.progress>0&&m.progress<1?' '+Math.round(m.progress*100)+'%':'')));
+    S('Đang đọc chữ trong hình…');const {data}=await w.recognize(c,{},{blocks:true,text:true});
+    const {out,date,tong}=bthFromOcr(ocrLines(data));
+    if(!$('#dlg').open)return;
+    if(!out.length){S('Không đọc được dòng nào có số hóa đơn. Thử ảnh rõ hơn, chụp thẳng, hoặc dùng "Dán từ Excel".');return}
+    IMG.rows=out;IMG.date=date||cur;IMG.tong=tong;imgDraw();
+  }catch(e){S('Không đọc được hình: '+(e&&e.message||e))}}
+function imgRead(){const T=$('#imgT');if(!T)return;IMG.rows=[...T.querySelectorAll('tr[data-ir]')].map(r=>({so:r.querySelector('[data-k=so]').value.trim(),tien:vn(r.querySelector('[data-k=tien]').value),note:r.querySelector('[data-k=note]').value}));const d=$('#imgD');if(d&&d.value)IMG.date=d.value}
+function imgDraw(msg){const d=IMG.date||cur;
+  let h=`<p class="note">${msg?esc(msg)+' ':''}Kiểm tra từng dòng với hình, nhất là <b>số hóa đơn</b> và <b>số tiền</b>, sửa trực tiếp trong bảng rồi bấm Lưu.</p>
+  <div class="bar"><label>Ngày của bảng: <input type="date" class="in" id="imgD" value="${esc(d)}" style="width:auto;display:inline-block"></label></div>
+  <div class="scroll"><table class="it" id="imgT"><thead><tr><th style="width:130px">Số HĐ</th><th class="n" style="width:130px">Số tiền</th><th>Ghi chú</th><th>Hiểu là</th><th>So với HĐ đã nhập</th><th style="width:44px"></th></tr></thead><tbody>`;
+  IMG.rows.forEach((r,i)=>{h+=`<tr data-ir="${i}"><td><input data-k="so" value="${esc(r.so)}" inputmode="numeric"></td><td><input class="n" data-k="tien" value="${r.tien?fm(r.tien):''}" inputmode="numeric"></td><td><input data-k="note" value="${esc(r.note)}"></td><td class="hl"></td><td class="cp"></td><td><button class="btn sm" data-a="imgdel" data-i="${i}" aria-label="Xóa dòng">✕</button></td></tr>`});
+  h+=`<tr class="tot"><td id="imgN"></td><td class="n"><b id="imgSum"></b></td><td colspan="4" id="imgTong"></td></tr></tbody></table></div>
+  <div class="bar"><button class="btn" data-a="imgadd">+ Thêm dòng</button><button class="btn" data-a="imgagain">Đọc hình khác</button></div>
+  ${IMG.url?`<details open><summary>Hình gốc để so</summary><img class="imgp" src="${IMG.url}" alt="Hình bảng tổng hợp"></details>`:''}`;
+  $('#imgB').innerHTML=h;
+  $('#dlg').querySelector('.df').innerHTML=`<span class="sp"></span><button class="btn" data-a="close">Hủy</button><button class="btn pri" data-a="imgsave">Lưu vào bảng tổng hợp</button>`;
+  $('#imgT').addEventListener('input',imgUpd);$('#imgD').addEventListener('change',imgUpd);imgUpd();
+}
+function imgUpd(){imgRead();const d=IMG.date||cur,H=(d===cur||days[d])?D(d).hoadon:null;let sum=0;
+  $('#imgT').querySelectorAll('tr[data-ir]').forEach((tr,i)=>{const r=IMG.rows[i],p=parseNote(r.note,d),so=pad(r.so);sum+=+r.tien||0;
+    tr.querySelector('.hl').innerHTML=`${gTag(p.nhom)} ${p.early?`<span class="tag early">Giao trước · ${esc(wd(p.dung))} ${esc(dmy(p.dung))}</span>`:''}`;
+    let cmp='–';if(H){const x=so&&H.find(h=>key(h.so)===key(so));cmp=!x?'<span class="tag warn">Chưa có HĐ này</span>':Math.abs(amt(x)-(+r.tien||0))>5?`<span class="tag bad">HĐ ${fm(amt(x))}</span>`:'<span class="tag ok">Khớp tiền</span>'}
+    tr.querySelector('.cp').innerHTML=cmp;tr.classList.toggle('ibad',!so||!(+r.tien>0))});
+  $('#imgN').textContent=IMG.rows.length+' dòng';$('#imgSum').textContent=fm(sum);
+  $('#imgTong').innerHTML=IMG.tong?(Math.abs(IMG.tong-sum)>5?`<span class="tag bad">Tổng trên hình ${fm(IMG.tong)}, lệch ${fm(sum-IMG.tong)}</span>`:'<span class="tag ok">Khớp tổng trên hình</span>'):'';
+}
+// dán thẳng hình (hoặc ô Excel) khi đang ở tab Bảng tổng hợp
+document.addEventListener('paste',ev=>{if(tab!=='bth'||$('#dlg').open||RO())return;const el=ev.target;if(el&&el.closest&&el.closest('input,textarea,[contenteditable]'))return;
+  const dt=ev.clipboardData;if(!dt)return;const hasImg=[...(dt.items||[])].some(i=>i.kind==='file'&&/^image\//.test(i.type)),txt=dt.getData('text/plain');
+  if(!hasImg&&!(txt&&parseBTHText(txt).length))return;ev.preventDefault();imgDlg();imgFromData(dt)});
 
 // ---------- events ----------
 document.addEventListener('click',ev=>{
@@ -1063,7 +1177,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.del!=null){ed.items.splice(+t.dataset.del,1);readHead();drawEd();edCheck();return}
   const a=t.dataset.a;if(!a)return;
   if(a==='close')$('#dlg').close();
-  if(RO()&&['new','newncc','paste','saveinv','delinv','pastebth','clrbth','applybth','chot','mochot'].includes(a)){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
+  if(RO()&&['new','newncc','paste','saveinv','delinv','pastebth','imgbth','imgsave','clrbth','applybth','chot','mochot'].includes(a)){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
   if(a==='new')openEd(-1);
   if(a==='newncc'){openEd.k=(NCC.find(x=>x.k!=='MM')||{}).k||'';openEd(-1)}
   if(a==='catall'){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}readHead();const L=ed.items.filter(i=>i.ten||i.ma);const [n,u]=catPut(L,ed.ncc);$('#dlg').querySelectorAll('tr[data-r]').forEach(r=>{const it=ed.items[+r.dataset.r];if(it&&it.ma)r.querySelector('[data-f=ma]').value=it.ma});toast(catMsg(n,u,!L.length));return}
@@ -1091,6 +1205,13 @@ document.addEventListener('click',ev=>{
   if(a==='delinv'){if(t.dataset.sure){edI=edIdx();const rm=edI>=0?D(cur).hoadon.splice(edI,1)[0]:ed;persistDel(rm);$('#dlg').close();render();toast('Đã xóa hóa đơn')}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='paste')textDlg('Dán hóa đơn từ PDF','Mở file PDF hóa đơn, bấm Ctrl+A rồi Ctrl+C, dán vào ô dưới. Dán được nhiều hóa đơn cùng lúc; hóa đơn đã có sẽ được thay bằng bản mới.',impInvText);
   if(a==='pastebth')textDlg('Dán bảng tổng hợp','Chọn các dòng trong Excel (có cột số hóa đơn, số tiền, ghi chú), Ctrl+C rồi dán vào đây.',txt=>{const L=parseBTHText(txt);if(!L.length){toast('Không đọc được dòng nào');return}$('#dlg').close();setBTH(L,cur)});
+  if(a==='imgbth')imgDlg();
+  if(a==='imgclip')imgClip();
+  if(a==='imgadd'){imgRead();IMG.rows.push({so:'',tien:0,note:''});imgDraw()}
+  if(a==='imgdel'){imgRead();IMG.rows.splice(+t.dataset.i,1);imgDraw()}
+  if(a==='imgagain')imgDlg();
+  if(a==='imgsave'){imgRead();const L=IMG.rows.map(r=>({so:pad(r.so),tien:+r.tien||0,note:String(r.note||'').trim()})).filter(r=>r.so);const d=IMG.date||cur;
+    if(!L.length){toast('Chưa có dòng nào có số hóa đơn');return}$('#dlg').close();setBTH(L,d)}
   if(a==='clrbth'){if(t.dataset.sure){D(cur).bth=[];persistBTH(cur);render()}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='applybth'){let n=0;const chg=new Set();for(const r of compare(cur))if(r.h&&r.b){const p=r.p;if(p.nhom&&r.h.nhom!==p.nhom){r.h.nhom=p.nhom;n++;chg.add(r.h)}const nd=p.early?p.dung:cur;if((r.h.dungNgay||cur)!==nd){r.h.dungNgay=nd;n++;chg.add(r.h)}}if(chg.size)persistInvs([...chg]);render();toast('Đã cập nhật '+n+' thông tin theo bảng tổng hợp')}
   if(a==='thre'){THANG=null;rTH()}

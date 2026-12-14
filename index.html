@@ -730,9 +730,9 @@ function rBTH(){
   let h=`<p class="lead">Nạp file Excel "Tổng hợp hóa đơn" của ngày, hoặc dán các dòng copy từ Excel (cột: Số HĐ, Số tiền, Ngày, Ghi chú), hoặc bấm <b>Dán / chọn hình</b> để đọc từ ảnh chụp bảng. Ghi chú có "GIAO TRUOC THUC DON T5" sẽ được hiểu là giao trước cho thứ 5.</p>
   <div class="bar" ${RO()?'hidden':''}><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">Chọn file Excel<input type="file" id="xls" accept=".xlsx" hidden></label><button class="btn" data-a="pastebth">Dán từ Excel</button><button class="btn" data-a="imgbth">📷 Dán / chọn hình</button>${B.length?'<button class="btn dang" data-a="clrbth">Xóa bảng ngày này</button>':''}</div>`;
   if(!B.length){$('#s-bth').innerHTML=h+'<div class="empty">Chưa có bảng tổng hợp cho ngày '+esc(dmy(cur))+'.</div>';return}
-  h+=`<div class="scroll"><table class="stack"><thead><tr><th>Số HĐ</th><th class="n">Số tiền</th><th>Ghi chú</th><th>Hiểu là</th></tr></thead><tbody>`;
-  let t=0;for(const b of B){const p=parseNote(b.note,cur);t+=+b.tien||0;h+=`<tr><td>${esc(pad(b.so))}</td><td class="n">${fm(b.tien)}</td><td>${esc(b.note)}</td><td>${gTag(p.nhom)} ${p.early?`<span class="tag early">Giao trước · ${esc(wd(p.dung))} ${esc(dmy(p.dung))}</span>`:''}</td></tr>`}
-  h+=`<tr class="tot"><td>Tổng cộng</td><td class="n">${fm(t)}</td><td></td><td></td></tr></tbody></table></div>`;
+  h+=`<div class="scroll"><table class="stack"><thead><tr><th>Số HĐ</th><th class="n">Số tiền</th><th>Ghi chú</th><th>Hiểu là</th>${RO()?'':'<th style="width:60px"></th>'}</tr></thead><tbody>`;
+  let t=0;for(const [i,b] of B.entries()){const p=parseNote(b.note,cur);t+=+b.tien||0;h+=`<tr><td>${esc(pad(b.so))}</td><td class="n">${fm(b.tien)}</td><td>${esc(b.note)}</td><td>${gTag(p.nhom)} ${p.early?`<span class="tag early">Giao trước · ${esc(wd(p.dung))} ${esc(dmy(p.dung))}</span>`:''}</td>${RO()?'':`<td><button class="btn sm dang" data-a="delbth" data-i="${i}" title="Xóa dòng này" aria-label="Xóa dòng ${esc(pad(b.so))}">✕</button></td>`}</tr>`}
+  h+=`<tr class="tot"><td>Tổng cộng</td><td class="n">${fm(t)}</td><td></td><td></td>${RO()?'':'<td></td>'}</tr></tbody></table></div>`;
   $('#s-bth').innerHTML=h;
 }
 function rDC(){
@@ -1226,7 +1226,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.del!=null){ed.items.splice(+t.dataset.del,1);readHead();drawEd();edCheck();return}
   const a=t.dataset.a;if(!a)return;
   if(a==='close')$('#dlg').close();
-  if(RO()&&['new','newncc','paste','saveinv','delinv','pastebth','imgbth','imgsave','clrbth','applybth','chot','mochot'].includes(a)){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
+  if(RO()&&['new','newncc','paste','saveinv','delinv','pastebth','imgbth','imgsave','clrbth','delbth','applybth','chot','mochot'].includes(a)){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}
   if(a==='new')openEd(-1);
   if(a==='newncc'){openEd.k=(NCC.find(x=>x.k!=='MM')||{}).k||'';openEd(-1)}
   if(a==='catall'){if(RO()){toast('Tháng '+tLabel(thang(cur))+' đã khóa');return}readHead();const L=ed.items.filter(i=>i.ten||i.ma);const [n,u]=catPut(L,ed.ncc);$('#dlg').querySelectorAll('tr[data-r]').forEach(r=>{const it=ed.items[+r.dataset.r];if(it&&it.ma)r.querySelector('[data-f=ma]').value=it.ma});toast(catMsg(n,u,!L.length));return}
@@ -1261,6 +1261,7 @@ document.addEventListener('click',ev=>{
   if(a==='imgagain')imgDlg();
   if(a==='imgsave'){imgRead();const L=IMG.rows.map(r=>({so:pad(r.so),tien:+r.tien||0,note:String(r.note||'').trim()})).filter(r=>r.so);const d=IMG.date||cur;
     if(!L.length){toast('Chưa có dòng nào có số hóa đơn');return}$('#dlg').close();setBTH(L,d)}
+  if(a==='delbth'){const B=D(cur).bth,i=+t.dataset.i;if(!B[i])return;if(t.dataset.sure){const so=pad(B[i].so);B.splice(i,1);persistBTH(cur);render();toast('Đã xóa dòng '+so+' khỏi bảng tổng hợp')}else{t.dataset.sure=1;t.textContent='Xóa?'}return}
   if(a==='clrbth'){if(t.dataset.sure){D(cur).bth=[];persistBTH(cur);render()}else{t.dataset.sure=1;t.textContent='Bấm lần nữa để xóa'}}
   if(a==='applybth'){let n=0;const chg=new Set();for(const r of compare(cur))if(r.h&&r.b){const p=r.p;if(p.nhom&&r.h.nhom!==p.nhom){r.h.nhom=p.nhom;n++;chg.add(r.h)}const nd=p.early?p.dung:cur;if((r.h.dungNgay||cur)!==nd){r.h.dungNgay=nd;n++;chg.add(r.h)}}if(chg.size)persistInvs([...chg]);render();toast('Đã cập nhật '+n+' thông tin theo bảng tổng hợp')}
   if(a==='thre'){THANG=null;rTH()}

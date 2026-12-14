@@ -125,8 +125,8 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
 #mhT .mhn{position:sticky;left:0;z-index:1;background:var(--bg);min-width:170px;max-width:260px;box-shadow:1px 0 0 var(--line)}#mhT th:first-child{position:sticky;left:0;z-index:3}
 #mhT .mhn span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.3}#mhT .mhn small{display:block;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
 #mhT td.mhk,#mhT th.mhk{background:color-mix(in srgb,var(--hi) 22%,var(--bg))!important}#mhT td.mhm{color:var(--mut)}
-#mhT td.n:empty::after{content:'–';color:var(--line)}#mhT tr.tot td{background:var(--soft)}
-@media(max-width:600px){.mhs{max-height:none}#mhT .mhn{position:static;max-width:none;box-shadow:none}#mhT td.n:empty::after{content:none}}
+#mhT td.n:empty::after{content:'–';color:var(--line)}#mhT tr.mht td{position:sticky;bottom:0;z-index:2;background:color-mix(in srgb,var(--hi) 30%,var(--bg))!important;border-top:2px solid var(--ink);font-size:15px;padding-top:10px;padding-bottom:10px}#mhT .mhtl{position:sticky;left:10px}#mhT .mhtl b{font-size:18px;margin-left:4px}#mhT .mhtl small{color:var(--mut);font-weight:600}
+@media(max-width:600px){.mhs{max-height:none;overflow:visible}#mhT tfoot tr.mht{position:sticky;bottom:0;z-index:2;background:color-mix(in srgb,var(--hi) 30%,var(--bg))}#mhT tr.mht td.n{display:none}#mhT .mhn{position:static;max-width:none;box-shadow:none}#mhT td.n:empty::after{content:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}.stack td.n{text-align:start}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -738,7 +738,7 @@ function rMH(){
     h+=`<tr><td class="mhn"><span>${esc(r.ten)}</span><small>${esc(r.ma)}</small></td><td>${esc(r.dvt)}</td>${AL?`<td>${Object.keys(r.g).map(gTag).join(' ')}</td>`:''}<td class="n">${dgs(r).map(fm).join(' / ')}</td><td class="n mhm">${esc(r.thue)}%</td><td class="n">${dgs(r).map(d=>fm(gst(r,d))).join(' / ')}</td><td class="n">${r.dn?fq(r.dn):''}</td>${hasGt?`<td class="n">${r.gt?fq(r.gt):''}</td>`:''}${hasNt?`<td class="n">${r.nt?fq(r.nt):''}</td>`:''}<td class="n mhk">${r.dn+r.nt?`<b>${fq(r.dn+r.nt)}</b>`:''}</td><td class="n">${fm(tt)}</td></tr>`}
   const nc=6+(AL?1:0)+(hasGt?1:0)+(hasNt?1:0);
   MHX.push(['','Tổng tiền nhập hôm nay',...Array(MHX[0].length-3).fill(''),fm(T)]);
-  h+=`<tr class="tot"><td colspan="${nc}">Tổng tiền nhập hôm nay · ${L.length} mặt hàng</td><td class="n mhk"></td><td class="n">${fm(T)}</td></tr></tbody></table></div>`;
+  h+=`</tbody><tfoot><tr class="tot mht"><td colspan="${nc}"><span class="mhtl">Tổng tiền nhập hôm nay <b>${fm(T)}đ</b> <small>· ${L.length} mặt hàng</small></span></td><td class="n mhk"></td><td class="n"><b>${fm(T)}</b></td></tr></tfoot></table></div>`;
   $('#s-mh').innerHTML=h;
 }
 function rBTH(){

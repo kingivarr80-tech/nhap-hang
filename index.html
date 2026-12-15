@@ -128,6 +128,36 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
 #mhT td.n:empty::after{content:'–';color:var(--line)}#mhT{--gtb:light-dark(#fff3d6,#33280a);--gtk:light-dark(#8a5300,#ffc24d)}#mhT th.gtc{background:var(--gtb);color:var(--gtk)}#mhT td.gtc{background:color-mix(in srgb,var(--gtb) 45%,var(--bg))!important}#mhT td.gtv{background:var(--gtb)!important;color:var(--gtk);font-weight:800}#mhT tr.mhg td.mhn{box-shadow:inset 4px 0 0 var(--gtk),1px 0 0 var(--line)}#mhT .gtb{display:inline-block;margin-top:3px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--gtk);background:var(--gtb);border-radius:6px;padding:1px 7px}#mhT .mhn small{display:block}#mhT tr.mht td{position:sticky;bottom:0;z-index:2;background:color-mix(in srgb,var(--hi) 30%,var(--bg))!important;border-top:2px solid var(--ink);font-size:15px;padding-top:10px;padding-bottom:10px}#mhT .mhtl{position:sticky;left:10px}#mhT .mhtl b{font-size:18px;margin-left:4px}#mhT .mhtl small{color:var(--mut);font-weight:600}
 @media(max-width:600px){.mhs{max-height:none;overflow:visible}#mhT tfoot tr.mht{position:sticky;bottom:0;z-index:2;background:color-mix(in srgb,var(--hi) 30%,var(--bg))}#mhT tr.mht td.n{display:none}#mhT .mhn{position:static;max-width:none;box-shadow:none}#mhT td.n:empty::after{content:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}.stack td.n{text-align:start}}
+/* ===== GIAO DIỆN XANH DƯƠNG CHUYÊN NGHIỆP (v2) ===== */
+:root{--hi:light-dark(#dbeafe,#1e3a8a);--hiInk:light-dark(#1e3a8a,#dbeafe);--p:#2563eb;--pd:#1d4ed8;--pl:light-dark(#eff6ff,#172554);--line:light-dark(#e2e8f0,#243042);--soft:light-dark(#f8fafc,#151d2b);--mut:light-dark(#64748b,#94a3b8);--ink:light-dark(#0f172a,#e2e8f0);--bg:light-dark(#fff,#0f1623);--page:light-dark(#f3f6fb,#0a101b);--sh:0 1px 2px rgba(15,23,42,.05),0 8px 24px -18px rgba(15,23,42,.28);--c1:#2563eb}
+body{background:var(--page)}
+header{background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 20px -18px rgba(15,23,42,.35)}
+h1{letter-spacing:-.02em}h2{letter-spacing:-.01em}
+.btn{transition:background .12s,border-color .12s,box-shadow .12s}.btn:hover{border-color:color-mix(in srgb,var(--p) 40%,var(--line))}
+.btn.pri,a.btn.pri{background:linear-gradient(135deg,#3b82f6,var(--pd));border-color:var(--pd);color:#fff;box-shadow:0 6px 16px -8px rgba(37,99,235,.7)}.btn.pri:hover{filter:brightness(1.06);background:linear-gradient(135deg,#3b82f6,var(--pd))}
+:focus-visible{outline-color:var(--p)}
+nav button{border-radius:8px 8px 0 0;transition:color .12s,background .12s}nav button:hover{color:var(--ink);background:var(--soft)}nav button.on{color:var(--p);border-color:var(--p)}
+.datebox input,.in{border-color:var(--line)}.datebox input:focus,.in:focus{outline:none;border-color:var(--p);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.scroll,.todo,.card,.bck>div,.alert,.empty{background:var(--bg);box-shadow:var(--sh)}
+.scroll{border-radius:14px}.todo,.card{border-radius:16px}.alert{border-radius:12px}
+th{background:light-dark(#f1f5f9,#131c2b);color:light-dark(#475569,#94a3b8)}
+tr.tot td{background:light-dark(#eff6ff,#14213a)}
+tr.click:hover td{background:var(--pl)}
+.chip{transition:border-color .12s}.chip:hover{border-color:var(--p)}.chip.on{background:var(--p);border-color:var(--p);color:#fff}
+.big{background:var(--pl);color:light-dark(#1d4ed8,#93c5fd)}
+.wk td.wkcur{border-left-color:#93c5fd;border-right-color:#93c5fd}
+.wk th.wkcur{background:var(--p);color:#fff;border-left-color:var(--p);border-right-color:var(--p)}.wk th.wkcur .wkd small{color:#dbeafe}
+.wk tr.wknh td{background:light-dark(#eff6ff,#14213a)}
+.wk tr.wksec td{background:light-dark(#f8fafc,#131c2b);color:light-dark(#475569,#94a3b8);letter-spacing:.01em}
+.wkb i{background:linear-gradient(180deg,#60a5fa,var(--pd));opacity:1}
+.bc tr.tot td,.wk tr.wkeq td{border-top-color:var(--p)}
+.bck .hi{background:linear-gradient(135deg,#3b82f6,var(--pd));border-color:var(--pd);color:#fff}.bck .hi .note{color:#dbeafe}.bck .hi b{background:none;color:#fff;padding:0}
+tr.lech td{background:color-mix(in srgb,#fde68a 38%,transparent)}
+.toast{background:#0f172a;color:#fff;box-shadow:0 12px 30px -10px rgba(2,8,23,.5)}
+dialog{border-radius:18px;box-shadow:0 30px 80px -20px rgba(2,8,23,.55)}dialog::backdrop{background:rgba(15,23,42,.55)}
+#login{background:var(--page)}.lg{background:var(--bg);border-top-color:var(--p);box-shadow:var(--sh)}
+.tg.cho{background:#e0f2fe;color:#0369a1}
+.ttb.dn{border-color:#c7d2fe;background:#eef2ff;color:#4338ca}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

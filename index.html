@@ -181,7 +181,7 @@ tr.lech td{background:color-mix(in srgb,var(--hi) 28%,transparent)}
 <script>
 {
 const GROUPS=[{k:'CAP123',n:'Cấp 123',c:'var(--c1)'},{k:'MAMNON',n:'Mầm non',c:'var(--c2)'},{k:'CANTIN',n:'Căn tin',c:'var(--c3)'},{k:'NHANVIEN',n:'Nhân viên',c:'var(--c4)'},{k:'CHUNG',n:'Dùng chung',c:'#64748b'}];
-const GR4=GROUPS.filter(g=>g.k!=='CHUNG'&&g.k!=='CANTIN');let PB={};const pbOf=()=>{const o={};let s=0;GR4.forEach(g=>{o[g.k]=+PB[g.k]||0;s+=o[g.k]});if(!s)GR4.forEach(g=>o[g.k]=100/GR4.length);return o};
+const GR4=GROUPS.filter(g=>g.k!=='CHUNG'&&g.k!=='CANTIN');let PB={};const pbOf=k=>{const o={};let s=0;const pre=k&&k!=='GAS'&&GR4.some(g=>PB[k+':'+g.k]!=null)?k+':':'';GR4.forEach(g=>{o[g.k]=+PB[pre+g.k]||0;s+=o[g.k]});if(!s)GR4.forEach(g=>o[g.k]=100/GR4.length);return o};
 const GN=k=>(GROUPS.find(g=>g.k===k)||{n:'Chưa chọn nhóm'}).n;
 const GC=k=>(GROUPS.find(g=>g.k===k)||{c:'#8a949e'}).c;
 let NCC=[{k:'MM',n:'MM Mega Market'},{k:'TC',n:'Trái cây'},{k:'BM',n:'Bánh mì Sài Gòn'},{k:'GAS',n:'Tiền gas',chung:true}];
@@ -604,7 +604,7 @@ async function bcLoad(t){BCD[t]='…';if(!API){BCD[t]=allInv();rBC();return}
   try{const j=await call('load',{from:t+'-01',to:addD(nextT(t)+'-01',-1)});BCD[t]=j.data.hoadon||[];if(j.data.tt)TTN=j.data.tt}catch(e){BCD[t]=null}
   if(tab==='bc')rBC()}
 function bcRe(){BCD={}}
-document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.pb!=null){let s=0;document.querySelectorAll('[data-pb]').forEach(i=>s+=+String(i.value).replace(',','.')||0);const z=$('#pbSum');if(z)z.textContent=+s.toFixed(2)}});
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.pb!=null){const S={};document.querySelectorAll('[data-pb]').forEach(i=>{const p=i.dataset.pb.includes(':')?i.dataset.pb.split(':')[0]+':':'';S[p]=(S[p]||0)+(+String(i.value).replace(',','.')||0)});document.querySelectorAll('[data-pbs]').forEach(z=>z.textContent=+(S[z.dataset.pbs]||0).toFixed(2))}});
 function rBC(){
   if(!BCT)BCT=thang(cur);const t=BCT,L0=BCD[t];
   let h=`<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="bcprev">‹ Tháng trước</button><h2 style="margin:0">Chi phí chợ tháng ${tLabel(t)}</h2><button class="btn sm" data-a="bcnext">Tháng sau ›</button><span class="sp"></span>${Array.isArray(L0)&&L0.length?'<button class="btn sm" data-a="bccopy">Sao chép bảng (dán vào Excel)</button><button class="btn sm" data-a="bcprint">In</button>':''}<button class="btn sm" data-a="bcre">Tải lại</button></div>`;
@@ -627,15 +627,19 @@ function rBC(){
   for(const g of G){const L=U.filter(x=>(x.nhom||'')===g.k),v=sum(L);if(!v&&!L.length)continue;
     h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${multi?KS.map(k=>cell(sum(L.filter(x=>NK(x)===k)),g.k+'|'+k)).join(''):''}${cell(v,g.k+'|',' style="font-weight:800"')}<td class="n">${L.length}</td><td class="n">${T?(v/T*100).toFixed(1):0}</td><td><div class="bcbar" style="--gc:${g.c};width:${Math.round(v/mx*100)}%"></div></td></tr>`}
   h+=`<tr class="tot"><td>Tổng bếp trường</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'BEP|'+k)).join(''):''}${cell(T,'BEP|')}<td class="n">${U.length}</td><td class="n">100</td><td></td></tr></tbody></table></div>`;
-  // 1b. phân bổ dùng chung
-  {const C=U.filter(x=>(x.nhom||'')==='CHUNG'),VC=sum(C),P0=pbOf(),ps=GR4.reduce((a,g)=>a+P0[g.k],0),WR=N.concat(U).filter((x,i,a)=>a.indexOf(x)===i&&isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');
-   if(VC||WR.length){let al=0;const rowsA=GR4.map((g,i)=>{const own=sum(BCX.U.filter(x=>(x.nhom||'')===g.k));let a=i===GR4.length-1?VC-al:Math.round(VC*P0[g.k]/(ps||100));al+=a;return{g,own,a}});
+  // 1b. phân bổ dùng chung (mỗi loại có tỷ lệ riêng)
+  {const C=U.filter(x=>(x.nhom||'')==='CHUNG'),VC=sum(C),WR=N.concat(U).filter((x,i,a)=>a.indexOf(x)===i&&isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');
+   if(VC||WR.length){const KCH=[...new Set([...NCC.filter(x=>x.k!=='MM'&&isChungNcc(x.k)).map(x=>x.k),...C.map(x=>NK(x))])];if(!KCH.length)KCH.push('GAS');
+    const pk=k=>k==='GAS'?'':k+':',PK={},VK={};for(const k of KCH){PK[k]=pbOf(k);VK[k]=sum(C.filter(x=>NK(x)===k))}
+    const rowsA=GR4.map(g=>({g,own:sum(BCX.U.filter(x=>(x.nhom||'')===g.k)),a:{}}));
+    for(const k of KCH){const P=PK[k],ps=GR4.reduce((a,g)=>a+P[g.k],0);let al=0;rowsA.forEach((o,i)=>{const v=i===rowsA.length-1?VK[k]-al:Math.round(VK[k]*P[o.g.k]/(ps||100));al+=v;o.a[k]=v})}
+    const tA=o=>KCH.reduce((s,k)=>s+o.a[k],0);
     h+=`<h2>Phân bổ chi phí dùng chung <span class="note">${C.length} HĐ · ${fm(VC)}đ (${[...new Set(C.map(x=>NN(NK(x))))].join(', ')||'–'})</span></h2>`;
     if(WR.length)h+=`<div class="alert"><div><b>${WR.length} hóa đơn ${esc([...new Set(WR.map(x=>NN(NK(x))))].join(', '))}</b> đang ghi vào nhóm riêng, chưa tính vào phần dùng chung.</div>${RO()?'':'<button class="btn sm" data-a="bcmvchung">Chuyển sang Dùng chung</button>'}</div>`;
-    h+=`<div class="scroll"><table class="stack bc" id="bcA"><thead><tr><th>Nhóm</th><th class="n">Tỷ lệ %</th><th class="n">Chi phí riêng</th><th class="n">Phân bổ dùng chung</th><th class="n">Tổng sau phân bổ</th></tr></thead><tbody>`;
-    for(const o of rowsA)h+=`<tr><td>${gTag(o.g.k)}</td><td class="n">${isAdmin()?`<input class="in pbin" data-pb="${o.g.k}" value="${+(+P0[o.g.k]).toFixed(2)}" inputmode="decimal" style="width:70px;text-align:right;height:32px">`:+(+P0[o.g.k]).toFixed(2)}</td><td class="n">${fm(o.own)}</td><td class="n">${fm(o.a)}</td><td class="n"><b>${fm(o.own+o.a)}</b></td></tr>`;
-    h+=`<tr class="tot"><td>Tổng cộng</td><td class="n" id="pbSum">${+ps.toFixed(2)}</td><td class="n">${fm(rowsA.reduce((a,o)=>a+o.own,0))}</td><td class="n">${fm(VC)}</td><td class="n">${fm(rowsA.reduce((a,o)=>a+o.own+o.a,0))}</td></tr></tbody></table></div>`;
-    h+=`<div class="bar"><span class="note">Tỷ lệ áp dụng cho mọi tháng. Tổng tỷ lệ nên bằng 100%; dòng cuối tự nhận phần lẻ để khớp tổng.${Object.keys(PB).length?'':' Chưa đặt tỷ lệ nên đang chia đều.'}</span><span class="sp"></span>${isAdmin()?'<button class="btn sm pri" data-a="bcpbsave">Lưu tỷ lệ</button>':''}</div>`}}
+    h+=`<div class="scroll"><table class="stack bc" id="bcA"><thead><tr><th>Nhóm</th><th class="n">Chi phí riêng</th>${KCH.map(k=>`<th class="n">Tỷ lệ ${esc(NN(k))} %</th><th class="n">Phân bổ ${esc(NN(k))}</th>`).join('')}<th class="n">Tổng sau phân bổ</th></tr></thead><tbody>`;
+    for(const o of rowsA)h+=`<tr><td>${gTag(o.g.k)}</td><td class="n">${fm(o.own)}</td>${KCH.map(k=>{const v=+(+PK[k][o.g.k]).toFixed(2);return `<td class="n">${isAdmin()?`<input class="in pbin" data-pb="${pk(k)+o.g.k}" value="${v}" inputmode="decimal" style="width:70px;text-align:right;height:32px">`:v}</td><td class="n">${fm(o.a[k])}</td>`}).join('')}<td class="n"><b>${fm(o.own+tA(o))}</b></td></tr>`;
+    h+=`<tr class="tot"><td>Tổng cộng</td><td class="n">${fm(rowsA.reduce((a,o)=>a+o.own,0))}</td>${KCH.map(k=>`<td class="n" data-pbs="${pk(k)}">${+GR4.reduce((a,g)=>a+PK[k][g.k],0).toFixed(2)}</td><td class="n">${fm(VK[k])}</td>`).join('')}<td class="n">${fm(rowsA.reduce((a,o)=>a+o.own+tA(o),0))}</td></tr></tbody></table></div>`;
+    h+=`<div class="bar"><span class="note">Mỗi loại chi phí dùng chung (${KCH.map(k=>esc(NN(k))).join(', ')}) có cột tỷ lệ riêng, áp dụng cho mọi tháng. Mỗi cột nên cộng đủ 100%; dòng cuối tự nhận phần lẻ. Loại nào chưa lưu tỷ lệ riêng thì tạm lấy theo tỷ lệ gas.</span><span class="sp"></span>${isAdmin()?'<button class="btn sm pri" data-a="bcpbsave">Lưu tỷ lệ</button>':''}</div>`}}
   // 2. theo ngày
   h+=`<h2>Chi phí từng ngày</h2><div class="scroll"><table class="stack bc" id="bcD"><thead><tr><th>Ngày dùng</th>${G.map(g=>`<th class="n">${esc(g.n)}</th>`).join('')}<th class="n">Tổng</th></tr></thead><tbody>`;
   for(const d of dd){const L=U.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${G.map(g=>cell(sum(L.filter(x=>(x.nhom||'')===g.k)),g.k+'||'+d)).join('')}${cell(sum(L),'BEP||'+d,' style="font-weight:800"')}</tr>`}
@@ -668,8 +672,8 @@ function bcTSV(){return ['bcG','bcA','bcD','bcP','bcM','bcC'].map(id=>{const tb=
 document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]');if(c){bcDlg(c.dataset.bcc);return}
   const b=ev.target.closest('[data-bcday]');if(b){cur=b.dataset.bcday;document.querySelector('#tabs [data-t=tq]').click();subscribe();return}
   const a=ev.target.closest('[data-a^="bc"]');if(!a)return;const k=a.dataset.a;
-  if(k==='bcpbsave'){const o={};let s=0;document.querySelectorAll('[data-pb]').forEach(i=>{const v=Math.max(0,+String(i.value).replace(',','.')||0);o[i.dataset.pb]=v;s+=v});if(Math.abs(s-100)>0.01&&!confirm('Tổng tỷ lệ là '+(+s.toFixed(2))+'%, không bằng 100%. Vẫn lưu?'))return;a.disabled=true;(async()=>{try{if(API)await call('putPB',{pb:o});PB=o;try{localStorage.setItem('nh-pb',JSON.stringify(o))}catch(e){}toast('Đã lưu tỷ lệ phân bổ');rBC()}catch(e){a.disabled=false}})();return}
-  if(k==='bcmvchung'){const t=BCT,L=(BCD[t]||[]).filter(x=>isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');if(!L.length)return;L.forEach(x=>{x.nhom='CHUNG';const H=(days[x.ngay]||{}).hoadon;if(H){const y=H.find(z=>key(z.so)===key(x.so));if(y)y.nhom='CHUNG'}});a.disabled=true;persistInvs(L.map(x=>({...x}))).then(()=>{bcRe();toast('Đã chuyển '+L.length+' hóa đơn sang Dùng chung');rBC()});return}
+  if(k==='bcpbsave'){const o={...PB},S={};document.querySelectorAll('[data-pb]').forEach(i=>{const v=Math.max(0,+String(i.value).replace(',','.')||0);o[i.dataset.pb]=v;const p=i.dataset.pb.includes(':')?i.dataset.pb.split(':')[0]:'GAS';S[p]=(S[p]||0)+v});const bad=Object.entries(S).filter(([p,s])=>Math.abs(s-100)>0.01);if(bad.length&&!confirm(bad.map(([p,s])=>'Tỷ lệ '+NN(p)+' đang cộng '+(+s.toFixed(2))+'%').join('; ')+', không bằng 100%. Vẫn lưu?'))return;a.disabled=true;(async()=>{try{if(API)await call('putPB',{pb:o});PB=o;try{localStorage.setItem('nh-pb',JSON.stringify(o))}catch(e){}toast('Đã lưu tỷ lệ phân bổ');rBC()}catch(e){a.disabled=false}})();return}
+  if(k==='bcmvchung'){const t=BCT,L=(BCD[t]||[]).filter(x=>isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');if(!L.length){toast('Không còn hóa đơn nào cần chuyển');rBC();return}a.textContent='Đang chuyển '+L.length+' hóa đơn…';toast('Đang chuyển '+L.length+' hóa đơn sang Dùng chung…');L.forEach(x=>{x.nhom='CHUNG';const H=(days[x.ngay]||{}).hoadon;if(H){const y=H.find(z=>key(z.so)===key(x.so));if(y)y.nhom='CHUNG'}});a.disabled=true;persistInvs(L.map(x=>({...x}))).then(()=>{bcRe();toast('Đã chuyển '+L.length+' hóa đơn sang Dùng chung');rBC()});return}
   if(k==='bcprev'||k==='bcnext'){const y=+BCT.slice(0,4),mo=+BCT.slice(5,7);BCT=k==='bcnext'?nextT(BCT):(mo===1?(y-1)+'-12':y+'-'+String(mo-1).padStart(2,'0'));BCX.all=0;rBC()}
   if(k==='bcre'){delete BCD[BCT];rBC()}
   if(k==='bcall'){BCX.all=!BCX.all;rBC()}

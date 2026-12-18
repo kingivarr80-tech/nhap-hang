@@ -551,16 +551,16 @@ function choNo(){const td=iso(new Date()),un=[],ln={};
 function todoHTML(){if(!API||!me)return '';const it=[];
   if(KTD){const m=KTD.me||{},uN=id=>((KTD.users||[]).find(u=>u.id===id)||{}).hoTen||'';
     for(const p of (KTD.phieu||[]).filter(p=>!p.luuTru)){const s=(p.buoc||[])[p.hienTai||0],t=p.ma+' · '+p.tieuDe;
-      if(p.trangThai==='cho_duyet'&&s&&s.ai===m.id)it.push({k:'kt',t,d:p.loai+' · '+fm(p.soTien)+' · chờ bạn duyệt',b:'Mở để duyệt',hot:1});
-      else if(p.trangThai==='can_sua'&&p.nguoiTrinh===m.id)it.push({k:'kt',t,d:'Bị trả về, cần sửa',b:'Mở'});
-      else if(p.trangThai==='da_duyet'&&!p.thanhToan&&['quan_tri','ke_toan'].includes(m.vaiTro))it.push({k:'kt',t,d:'Đã duyệt · chờ chi '+fm(p.soTien),b:'Mở'});
-      else if(p.trangThai==='cho_duyet'&&p.nguoiTrinh===m.id&&s)it.push({k:'kt',t,d:'Bạn trình · đang chờ '+uN(s.ai)+' duyệt',lo:1})}}
+      if(p.trangThai==='cho_duyet'&&s&&s.ai===m.id)it.push({k:'kt',t,u:p.ma,d:p.loai+' · '+fm(p.soTien)+' · chờ bạn duyệt',b:'Mở để duyệt',hot:1});
+      else if(p.trangThai==='can_sua'&&p.nguoiTrinh===m.id)it.push({k:'kt',t,u:p.ma,d:'Bị trả về, cần sửa',b:'Mở'});
+      else if(p.trangThai==='da_duyet'&&!p.thanhToan&&['quan_tri','ke_toan'].includes(m.vaiTro))it.push({k:'kt',t,u:p.ma,d:'Đã duyệt · chờ chi '+fm(p.soTien),b:'Mở'});
+      else if(p.trangThai==='cho_duyet'&&p.nguoiTrinh===m.id&&s)it.push({k:'kt',t,u:p.ma,d:'Bạn trình · đang chờ '+uN(s.ai)+' duyệt',b:'Xem',lo:1})}}
   const {un,ln}=choNo();
   for(const k of [...new Set(un.map(x=>x.k))]){const U=un.filter(x=>x.k===k);it.push({k:'cho',t:U.length+' ngày chưa thanh toán '+(k==='MM'?'MM':NN(k))+' · '+fm(U.reduce((a,x)=>a+x.v,0)),d:U.map(x=>wd(x.d)+' '+dmy(x.d)).join(', '),a:ktTok?'dnopen':'',ak:k,b:ktTok?'Lập ĐNTT':''})}
   for(const ma in ln)it.push({k:'cho',t:'ĐNTT '+ma+' đang trình ký',d:'Tiền chợ '+[...new Set(ln[ma])].map(dmy).join(', ')+' · kế toán xác nhận đã chi sẽ tự chuyển Đã TT',lo:1});
   it.sort((a,b)=>(b.hot||0)-(a.hot||0)||(a.lo||0)-(b.lo||0));
   const note=KTD?'':(ktTok?' · đang tải Robot Kế toán…':(me.kt?' · phiên Robot Kế toán đã hết, đăng xuất rồi đăng nhập lại':' · đăng nhập bằng tài khoản Robot Kế toán để thấy phiếu trình ký'));
-  return `<section class="todo"><div class="todoh"><h2>Việc cần làm</h2><span class="note">${it.length} việc${note}</span><a class="btn sm" href="${KT_URL}" target="_blank" rel="noopener" style="margin-left:auto">Mở Robot Kế toán ↗</a></div>${it.length?it.map(x=>`<div class="todoi${x.lo?' lo':''}"><span class="tg ${x.k}">${x.k==='kt'?'Kế toán':'Chợ'}</span><div class="tx"><b>${esc(x.t)}</b><span class="note">${esc(x.d)}</span></div>${x.a?`<button class="btn sm pri" data-a="${x.a}"${x.ak?` data-k="${x.ak}"`:''}>${x.b}</button>`:x.b?`<a class="btn sm${x.hot?' pri':''}" href="${KT_URL}" target="_blank" rel="noopener">${x.b} ↗</a>`:''}</div>`).join(''):'<div class="note" style="padding:10px 0 2px">Không có việc nào cần xử lý.</div>'}</section>`}
+  return `<section class="todo"><div class="todoh"><h2>Việc cần làm</h2><span class="note">${it.length} việc${note}</span><a class="btn sm" href="${KT_URL}" target="_blank" rel="noopener" style="margin-left:auto">Mở Robot Kế toán ↗</a></div>${it.length?it.map(x=>`<div class="todoi${x.lo?' lo':''}"><span class="tg ${x.k}">${x.k==='kt'?'Kế toán':'Chợ'}</span><div class="tx"><b>${esc(x.t)}</b><span class="note">${esc(x.d)}</span></div>${x.a?`<button class="btn sm pri" data-a="${x.a}"${x.ak?` data-k="${x.ak}"`:''}>${x.b}</button>`:x.b?`<a class="btn sm${x.hot?' pri':''}" href="${KT_URL}${x.u?'?open='+encodeURIComponent(x.u):''}" target="_blank" rel="noopener">${x.b} ↗</a>`:''}</div>`).join(''):'<div class="note" style="padding:10px 0 2px">Không có việc nào cần xử lý.</div>'}</section>`}
 // ---- Lập ĐNTT tiền chợ sang Robot Kế toán ----
 async function dnDlg(k){if(!ktTok){toast('Đăng nhập bằng tài khoản Robot Kế toán để lập ĐNTT');return}
   await ktLoad(true);if(!KTD){toast('Chưa kết nối được Robot Kế toán');return}

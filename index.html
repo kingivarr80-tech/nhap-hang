@@ -1341,7 +1341,7 @@ const KTB='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQ
 // người ký: lấy theo chức vụ bên Robot Kế toán, sửa tay thì nhớ lại
 const KTK=[['lap','Lập bảng'],['bgh','Ban giám hiệu'],['ktt','Kế toán trưởng'],['gd','Giám đốc']];
 const ktKy=()=>{let v={};try{v=JSON.parse(localStorage.getItem('nh-ktky')||'{}')}catch(e){}const U=((KTD&&KTD.users)||[]).filter(u=>!u.khoa),f=r=>(U.find(u=>Object.entries(u).some(([k,v])=>k!=='hoTen'&&typeof v==='string'&&r.test(boDau(v))))||{}).hoTen||'',tn=me&&!/^(admin|quan tri)/i.test(boDau(me.ten))?me.ten:'';
-  const o={lap:/\s/.test(tn||'')?tn:'',bgh:f(/BAN GIAM HIEU|^(PHO )?HIEU TRUONG/),ktt:f(/KE TOAN TRUONG/),gd:f(/^(TONG )?GIAM DOC/)};for(const k in o)if(typeof v[k]==='string')o[k]=v[k];return o};
+  const o={lap:/\s/.test(tn||'')?tn:'',bgh:f(/BAN GIAM HIEU|^(PHO )?HIEU TRUONG/),ktt:'Quách H Bảo Ngọc',gd:f(/^(TONG )?GIAM DOC/)};for(const k in o)if(typeof v[k]==='string')o[k]=v[k];return o};
 const ktSum=()=>{const o={};for(const r of KT.rows){const k=ktCap(r.lop)||'x';(o[k]??={n:0,t:0}).n++;o[k].t+=ktTt(r)}return['c1','c2','c3','qs','x'].filter(k=>o[k]).map(k=>({k,ten:KTN[k]||'Chưa rõ cấp',...o[k]}))};
 const ktTong=()=>KT.rows.reduce((a,r)=>a+ktTt(r),0),ktLoi=()=>KT.rows.filter(r=>!r.ten.trim()||!r.lop.trim()||!ktTt(r));
 function ktUpd(){const T=$('#ktT');if(!T)return;T.querySelectorAll('tr[data-kr]').forEach(tr=>{const r=KT.rows[+tr.dataset.kr];tr.querySelector('[data-tt]').textContent=fm(ktTt(r));tr.classList.toggle('lech',!ktTt(r))});

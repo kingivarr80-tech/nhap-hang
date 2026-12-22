@@ -793,7 +793,7 @@ function rMH(){
   const AL=mhG==='ALL',hasGt=L.some(r=>r.gt),hasNt=L.some(r=>r.nt);
   const dgs=r=>Object.keys(r.dg||{}),gst=(r,d)=>d*(1+(+r.thue||0)/100);
   MHX=[['Mã','Tên hàng','ĐVT',...(AL?['Nhóm']:[]),'Đơn giá','Thuế','Giá sau thuế','Nhập · dùng hôm nay','Nhập · giao trước','Nhận giao trước','Tổng SL dùng hôm nay','Tiền nhập hôm nay']];
-  let h=`<div class="bar"><div class="chips">${[{k:'ALL',n:'Tất cả nhóm'},...nhomOn()].map(g=>`<button class="chip ${mhG===g.k?'on':''}" data-g="${g.k}">${esc(g.n)}</button>`).join('')}</div><span class="sp"></span><button class="btn sm" data-a="copymh">Sao chép bảng (dán vào Excel)</button></div>
+  let h=`<div class="bar"><div class="chips">${[{k:'ALL',n:'Tất cả nhóm'},...nhomOn()].map(g=>`<button class="chip ${mhG===g.k?'on':''}" data-g="${g.k}">${esc(g.n)}</button>`).join('')}</div><span class="sp"></span><input type="search" class="in" id="mhQ" placeholder="🔍 Tìm mặt hàng, mã…" value="${esc(mhQ)}" style="width:220px" aria-label="Tìm mặt hàng"><button class="btn sm" data-a="copymh">Sao chép bảng (dán vào Excel)</button></div>
   <p class="lead">Số lượng theo từng mặt hàng ngày ${esc(dmy(cur))}: nhập hôm nay chia ra dùng hôm nay và giao trước; cộng hàng giao trước từ hôm trước để ra tổng dùng hôm nay.${!hasGt||!hasNt?` <span class="note">Ẩn cột không có số: ${[!hasGt?'Nhập · giao trước':'',!hasNt?'Nhận giao trước':''].filter(Boolean).join(', ')}.</span>`:''}</p>`;
   if(!L.length){$('#s-mh').innerHTML=h+'<div class="empty">Không có mặt hàng.</div>';return}
   h+=`<div class="scroll mhs"><table class="stack mh" id="mhT"><thead><tr><th>Mặt hàng</th><th>ĐVT</th>${AL?'<th>Nhóm</th>':''}<th class="n">Đơn giá</th><th class="n">Thuế</th><th class="n">Giá sau<br>thuế</th><th class="n">Nhập<br>dùng hôm nay</th>${hasGt?'<th class="n gtc">⏩ Nhập<br>giao trước</th>':''}${hasNt?'<th class="n gtc">⏪ Nhận<br>giao trước</th>':''}<th class="n mhk">Tổng SL<br>dùng hôm nay</th><th class="n">Tiền nhập<br>hôm nay</th></tr></thead><tbody>`;
@@ -801,12 +801,17 @@ function rMH(){
   for(const r of L){const tt=r.tdn+r.tgt;T+=tt;
     MHX.push([r.ma,r.ten,r.dvt,...(AL?[Object.keys(r.g).map(k=>(GROUPS.find(g=>g.k===k)||{n:k}).n).join(', ')]:[]),dgs(r).map(fm).join(' / '),(r.thue??'')+'%',dgs(r).map(d=>fm(gst(r,d))).join(' / '),r.dn?fq(r.dn):'',r.gt?fq(r.gt):'',r.nt?fq(r.nt):'',fq(r.dn+r.nt),fm(tt)]);
     const dd=o=>Object.keys(o||{}).sort().map(x=>wd(x)+' '+dmy(x)).join(', ');
-    h+=`<tr${r.gt||r.nt?' class="mhg"':''}><td class="mhn"><span>${esc(r.ten)}</span><small>${esc(r.ma)}</small>${r.gt?`<em class="gtb">⏩ Giao trước cho ${esc(dd(r.gtd))}</em>`:''}${r.nt?`<em class="gtb">⏪ Nhận từ ${esc(dd(r.ntd))}</em>`:''}</td><td>${esc(r.dvt)}</td>${AL?`<td>${Object.keys(r.g).map(gTag).join(' ')}</td>`:''}<td class="n">${dgs(r).map(fm).join(' / ')}</td><td class="n mhm">${esc(r.thue)}%</td><td class="n">${dgs(r).map(d=>fm(gst(r,d))).join(' / ')}</td><td class="n">${r.dn?fq(r.dn):''}</td>${hasGt?`<td class="n gtc${r.gt?' gtv':''}">${r.gt?fq(r.gt):''}</td>`:''}${hasNt?`<td class="n gtc${r.nt?' gtv':''}">${r.nt?fq(r.nt):''}</td>`:''}<td class="n mhk">${r.dn+r.nt?`<b>${fq(r.dn+r.nt)}</b>`:''}</td><td class="n">${fm(tt)}</td></tr>`}
+    h+=`<tr data-s="${esc(boDau(r.ten+' '+r.ma))}" data-t="${tt}"${r.gt||r.nt?' class="mhg"':''}><td class="mhn"><span>${esc(r.ten)}</span><small>${esc(r.ma)}</small>${r.gt?`<em class="gtb">⏩ Giao trước cho ${esc(dd(r.gtd))}</em>`:''}${r.nt?`<em class="gtb">⏪ Nhận từ ${esc(dd(r.ntd))}</em>`:''}</td><td>${esc(r.dvt)}</td>${AL?`<td>${Object.keys(r.g).map(gTag).join(' ')}</td>`:''}<td class="n">${dgs(r).map(fm).join(' / ')}</td><td class="n mhm">${esc(r.thue)}%</td><td class="n">${dgs(r).map(d=>fm(gst(r,d))).join(' / ')}</td><td class="n">${r.dn?fq(r.dn):''}</td>${hasGt?`<td class="n gtc${r.gt?' gtv':''}">${r.gt?fq(r.gt):''}</td>`:''}${hasNt?`<td class="n gtc${r.nt?' gtv':''}">${r.nt?fq(r.nt):''}</td>`:''}<td class="n mhk">${r.dn+r.nt?`<b>${fq(r.dn+r.nt)}</b>`:''}</td><td class="n">${fm(tt)}</td></tr>`}
   const nc=6+(AL?1:0)+(hasGt?1:0)+(hasNt?1:0);
   MHX.push(['','Tổng tiền nhập hôm nay',...Array(MHX[0].length-3).fill(''),fm(T)]);
-  h+=`</tbody><tfoot><tr class="tot mht"><td colspan="${nc}"><span class="mhtl">Tổng tiền nhập hôm nay <b>${fm(T)}đ</b> <small>· ${L.length} mặt hàng</small></span></td><td class="n mhk"></td><td class="n"><b>${fm(T)}</b></td></tr></tfoot></table></div>`;
-  $('#s-mh').innerHTML=h;
+  h+=`</tbody><tfoot><tr class="tot mht"><td colspan="${nc}"><span class="mhtl"><span id="mhTl">Tổng tiền nhập hôm nay</span> <b id="mhT1">${fm(T)}đ</b> <small id="mhN">· ${L.length} mặt hàng</small></span></td><td class="n mhk"></td><td class="n"><b id="mhT2">${fm(T)}</b></td></tr></tfoot></table></div>`;
+  $('#s-mh').innerHTML=h;mhLoc();
 }
+/* tìm mặt hàng: ẩn dòng không khớp, cộng lại tiền các dòng đang hiện */
+let mhQ='';
+function mhLoc(){const T=$('#mhT');if(!T)return;const q=boDau(mhQ).trim(),W=q.split(/\s+/).filter(Boolean);let n=0,t=0,all=0;T.querySelectorAll('tbody tr[data-s]').forEach(tr=>{all++;const ok=W.every(w=>tr.dataset.s.includes(w));tr.hidden=!ok;if(ok){n++;t+=+tr.dataset.t||0}});
+ $('#mhTl').textContent=q?'Tổng tiền các mặt hàng đang tìm':'Tổng tiền nhập hôm nay';$('#mhT1').textContent=fm(t)+'đ';$('#mhT2').textContent=fm(t);$('#mhN').textContent=q?`· ${n} / ${all} mặt hàng`:`· ${all} mặt hàng`}
+document.addEventListener('input',e=>{if(e.target.id==='mhQ'){mhQ=e.target.value;mhLoc()}});
 function rBTH(){
   const B=D(cur).bth;
   let h=`<p class="lead">Nạp file Excel "Tổng hợp hóa đơn" của ngày, hoặc dán các dòng copy từ Excel (cột: Số HĐ, Số tiền, Ngày, Ghi chú), hoặc bấm <b>Dán / chọn hình</b> để đọc từ ảnh chụp bảng. Ghi chú có "GIAO TRUOC THUC DON T5" sẽ được hiểu là giao trước cho thứ 5.</p>

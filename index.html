@@ -181,6 +181,40 @@ tr.tot td,.wk tr.wknh td{background:light-dark(#fff8de,#2a2714)}
 .toast{background:#0c306e;box-shadow:0 8px 24px rgba(9,35,79,.35),inset 0 -3px 0 #f2b705}
 dialog{border-top:4px solid var(--gold);border-radius:14px}dialog::backdrop{background:rgba(9,35,79,.5)}
 .lg{border-top-color:var(--gold)}
+
+/* ===== In báo cáo chi phí tháng (A4 dọc, gọn) ===== */
+.prtonly{display:none}
+@media print{
+ @page{size:A4 portrait;margin:9mm 8mm}
+ body.pbc{background:#fff!important;color:#000;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.pbc header,body.pbc #toast,body.pbc dialog,body.pbc #login,body.pbc main>.sec:not(#s-bc){display:none!important}
+ body.pbc main{padding:0!important;max-width:none!important;margin:0!important}
+ body.pbc .wrap{padding:0!important;max-width:none!important}
+ body.pbc #s-bc .btn,body.pbc #s-bc .alert{display:none!important}
+ body.pbc .prtonly{display:block}
+ body.pbc #s-bc .bar{margin:0 0 4px!important;min-height:0}
+ body.pbc #s-bc .bar>.note,body.pbc #s-bc>p.note,body.pbc #s-bc .lead{font-size:8.5pt;margin:2px 0}
+ body.pbc #s-bc h2{font-size:12.5pt;margin:10px 0 4px!important;break-after:avoid;page-break-after:avoid}
+ body.pbc #s-bc h2 .note{font-size:9pt}
+ body.pbc .bck{display:grid!important;grid-template-columns:repeat(6,1fr)!important;gap:4px!important;margin:4px 0 8px!important}
+ body.pbc .bck>div{padding:4px 6px!important;border:1px solid #999!important;border-radius:4px!important;box-shadow:none!important;background:#fff!important;color:#000!important}
+ body.pbc .bck .note{font-size:7.5pt!important;color:#333!important;line-height:1.2}
+ body.pbc .bck b{font-size:11pt!important;margin-top:1px!important;color:#000!important}
+ body.pbc .bck b span,body.pbc .bck b small{color:#000!important;font-size:inherit}
+ body.pbc .scroll{overflow:visible!important;border:0!important;box-shadow:none!important;border-radius:0!important;background:none!important}
+ body.pbc table.bc{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8.5pt!important;table-layout:auto}
+ body.pbc table.bc th,body.pbc table.bc td{padding:2px 4px!important;border:1px solid #888!important;color:#000!important;background:#fff!important;line-height:1.25;height:auto!important;position:static!important}
+ body.pbc table.bc th{background:#e9eef7!important;font-size:8pt!important;white-space:normal}
+ body.pbc table.bc td.n{white-space:nowrap}
+ body.pbc table.bc tr.tot td{background:#f1f1f1!important;font-weight:800;border-top:1.5px solid #000!important}
+ body.pbc table.bc thead{display:table-header-group}
+ body.pbc table.bc tr{break-inside:avoid;page-break-inside:avoid}
+ body.pbc table.bc .tag{border:0!important;background:none!important;color:#000!important;padding:0!important;font-weight:600}
+ body.pbc table.bc .wkd{border:0!important;background:none!important;padding:0!important;color:#000!important;white-space:nowrap;font:inherit}
+ body.pbc table.bc .pbin{border:0!important;background:none!important;width:auto!important;height:auto!important;padding:0!important;box-shadow:none!important;font:inherit;color:#000}
+ body.pbc #bcG th:last-child,body.pbc #bcG td:last-child{display:none}
+ body.pbc .note{color:#333!important}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -668,7 +702,7 @@ function bcRe(){BCD={}}
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.pb!=null){const S={};document.querySelectorAll('[data-pb]').forEach(i=>{const p=i.dataset.pb.includes(':')?i.dataset.pb.split(':')[0]+':':'';S[p]=(S[p]||0)+(+String(i.value).replace(',','.')||0)});document.querySelectorAll('[data-pbs]').forEach(z=>z.textContent=+(S[z.dataset.pbs]||0).toFixed(2))}});
 function rBC(){
   if(!BCT)BCT=thang(cur);const t=BCT,L0=BCD[t];
-  let h=`<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="bcprev">‹ Tháng trước</button><h2 style="margin:0">Chi phí chợ tháng ${tLabel(t)}</h2><button class="btn sm" data-a="bcnext">Tháng sau ›</button><span class="sp"></span>${Array.isArray(L0)&&L0.length?'<button class="btn sm" data-a="bccopy">Sao chép bảng (dán vào Excel)</button><button class="btn sm" data-a="bcprint">In</button>':''}<button class="btn sm" data-a="bcre">Tải lại</button></div>`;
+  let h=`<div class="bar" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="bcprev">‹ Tháng trước</button><h2 style="margin:0">Chi phí chợ tháng ${tLabel(t)}</h2><button class="btn sm" data-a="bcnext">Tháng sau ›</button><span class="sp"></span>${Array.isArray(L0)&&L0.length?'<button class="btn sm" data-a="bccopy">Sao chép bảng (dán vào Excel)</button><button class="btn sm" data-a="bcprint">In</button>':''}<button class="btn sm" data-a="bcre">Tải lại</button></div><div class="prtonly note" style="margin:-2px 0 4px"></div>`;
   if(L0===undefined)bcLoad(t);
   if(!Array.isArray(BCD[t])){$('#s-bc').innerHTML=h+(BCD[t]===null?'<div class="empty">Không tải được dữ liệu tháng. Bấm “Tải lại”.</div>':'<div class="empty">Đang tải dữ liệu tháng '+tLabel(t)+'…</div>');return}
   const A0=BCD[t],A=A0.filter(x=>(x.nhom||'')!=='CANTIN'),AC=A0.filter(x=>x.nhom==='CANTIN'),U=A.filter(x=>thang(x.dungNgay||x.ngay)===t),N=A.filter(x=>thang(x.ngay)===t);
@@ -738,7 +772,7 @@ document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]')
   if(k==='bcprev'||k==='bcnext'){const y=+BCT.slice(0,4),mo=+BCT.slice(5,7);BCT=k==='bcnext'?nextT(BCT):(mo===1?(y-1)+'-12':y+'-'+String(mo-1).padStart(2,'0'));BCX.all=0;rBC()}
   if(k==='bcre'){delete BCD[BCT];rBC()}
   if(k==='bcall'){BCX.all=!BCX.all;rBC()}
-  if(k==='bcprint')window.print();
+  if(k==='bcprint'){const T0=document.title;document.title='Chi phí chợ tháng '+tLabel(BCT).replace('/','-');document.body.classList.add('pbc');const pt=document.querySelector('#s-bc .prtonly');if(pt)pt.textContent='In ngày '+new Date().toLocaleDateString('vi-VN');const done=()=>{document.body.classList.remove('pbc');document.title=T0;window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);window.print()}
   if(k==='bccopy'){const s='Chi phí chợ tháng '+tLabel(BCT)+'\n\n'+bcTSV();(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(()=>toast('Đã sao chép, dán vào Excel là được')).catch(()=>{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Đã sao chép')})}});
 let WKD=[],WKX=null,wkV='hd';
 const WKK={dung:'Tiền dùng',nhap:'Tiền nhập theo hóa đơn',giao:'Giao trước (hàng dùng cho hôm sau)',nhan:'Nhận giao trước (từ hôm trước)'};

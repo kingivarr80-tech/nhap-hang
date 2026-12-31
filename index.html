@@ -694,10 +694,10 @@ function weekHTML(){
   if(S.some(s=>s.CANTIN.nhap||s.CANTIN.dung))h+=`<h3 style="margin:22px 0 6px">Căn tin <span class="note" style="font-weight:500">· tính riêng, không cộng vào bếp trường</span></h3>`+tbl(GC,'CANTIN',false);
   return h}
 // ---------- báo cáo chi phí tháng ----------
-let BCT='',BCD={},BCX={};
-async function bcLoad(t){BCD[t]='…';if(!API){BCD[t]=allInv();rBC();return}
-  try{const j=await call('load',{from:t+'-01',to:addD(nextT(t)+'-01',-1)});BCD[t]=j.data.hoadon||[];if(j.data.tt)TTN=j.data.tt}catch(e){BCD[t]=null}
-  if(tab==='bc')rBC()}
+let BCT='',BCD={},BCX={},BCQ={};
+async function bcLoad(t){BCD[t]='…';const q=BCQ[t]=(BCQ[t]||0)+1;if(!API){BCD[t]=allInv();rBC();return}
+  try{const j=await call('load',{from:t+'-01',to:addD(nextT(t)+'-01',-1)});if(BCQ[t]!==q)return;BCD[t]=j.data.hoadon||[];if(j.data.tt)TTN=j.data.tt}catch(e){if(BCQ[t]!==q)return;BCD[t]=null}
+  if(tab==='bc'&&!(BCR&&$('#dlg').open))rBC()}
 function bcRe(){BCD={}}
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.pb!=null){const S={};document.querySelectorAll('[data-pb]').forEach(i=>{const p=i.dataset.pb.includes(':')?i.dataset.pb.split(':')[0]+':':'';S[p]=(S[p]||0)+(+String(i.value).replace(',','.')||0)});document.querySelectorAll('[data-pbs]').forEach(z=>z.textContent=+(S[z.dataset.pbs]||0).toFixed(2))}});
 function rBC(){
@@ -714,14 +714,14 @@ function rBC(){
   // thanh toán theo ngày nhập + NCC
   const P={};for(const x of N){const q=NKEY(x.ngay,NK(x)),o=P[q]||(P[q]={k:NK(x),d:x.ngay,v:0,pv:0}),a=amt(x);o.v+=a;if(isTT(x.ngay,NK(x),x.nhom||''))o.pv+=a}
   const PV=Object.values(P).reduce((a,o)=>a+o.pv,0);
-  const cell=(v,spec,extra)=>`<td class="n${v?' wkc':''}"${v?` data-bcc="${spec}"`:''}${extra||''}>${v?fm(v):'<span class="note">–</span>'}</td>`;
+  const cell=(v,spec,extra)=>`<td class="n${v?' wkc':''}"${v?` data-bcc="${spec}"`:''}${extra||''}>${v?fm(v):'<span class="note">–</span>'}</td>`,cellN=(n,spec)=>`<td class="n${n?' wkc':''}"${n?` data-bcc="${spec}" title="Bấm để mở ${n} hóa đơn"`:''}>${n}</td>`;
   h+=`<div class="bck"><div class="hi"><span class="note">Chi phí bếp trường (theo ngày dùng)${AC.length?' · không gồm Căn tin':''}</span><b>${fm(T)}</b></div><div><span class="note">Số hóa đơn</span><b>${U.length}</b></div><div><span class="note">Số ngày có chi</span><b>${dd.length}</b></div><div><span class="note">Trung bình mỗi ngày</span><b>${dd.length?fm(T/dd.length):0}</b></div><div><span class="note">Tiền nhập theo ngày hóa đơn</span><b>${fm(TN)}</b></div><div><span class="note">Đã thanh toán / chưa</span><b><span style="color:var(--ok)">${fm(PV)}</span> <small class="note">/ ${fm(TN-PV)}</small></b></div></div>`;
   // 1. theo nhóm
   h+=`<h2>Chi phí theo nhóm${multi?' và nhà cung cấp':''}</h2><div class="scroll"><table class="stack bc" id="bcG"><thead><tr><th>Nhóm</th>${multi?KS.map(k=>`<th class="n">${esc(NN(k))}</th>`).join(''):''}<th class="n">Tổng chi phí</th><th class="n">Số HĐ</th><th class="n">%</th><th style="width:22%"></th></tr></thead><tbody>`;
   const mx=Math.max(1,...G.map(g=>sum(U.filter(x=>(x.nhom||'')===g.k))));
   for(const g of G){const L=U.filter(x=>(x.nhom||'')===g.k),v=sum(L);if(!v&&!L.length)continue;
-    h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${multi?KS.map(k=>cell(sum(L.filter(x=>NK(x)===k)),g.k+'|'+k)).join(''):''}${cell(v,g.k+'|',' style="font-weight:800"')}<td class="n">${L.length}</td><td class="n">${T?(v/T*100).toFixed(1):0}</td><td><div class="bcbar" style="--gc:${g.c};width:${Math.round(v/mx*100)}%"></div></td></tr>`}
-  h+=`<tr class="tot"><td>Tổng bếp trường</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'BEP|'+k)).join(''):''}${cell(T,'BEP|')}<td class="n">${U.length}</td><td class="n">100</td><td></td></tr></tbody></table></div>`;
+    h+=`<tr><td>${g.k?gTag(g.k):'<span class="note">Chưa chọn nhóm</span>'}</td>${multi?KS.map(k=>cell(sum(L.filter(x=>NK(x)===k)),g.k+'|'+k)).join(''):''}${cell(v,g.k+'|',' style="font-weight:800"')}${cellN(L.length,g.k+'|')}<td class="n">${T?(v/T*100).toFixed(1):0}</td><td><div class="bcbar" style="--gc:${g.c};width:${Math.round(v/mx*100)}%"></div></td></tr>`}
+  h+=`<tr class="tot"><td>Tổng bếp trường</td>${multi?KS.map(k=>cell(sum(U.filter(x=>NK(x)===k)),'BEP|'+k)).join(''):''}${cell(T,'BEP|')}${cellN(U.length,'BEP|')}<td class="n">100</td><td></td></tr></tbody></table></div>`;
   // 1b. phân bổ dùng chung (mỗi loại có tỷ lệ riêng)
   {const C=U.filter(x=>(x.nhom||'')==='CHUNG'),VC=sum(C),WR=N.concat(U).filter((x,i,a)=>a.indexOf(x)===i&&isChungNcc(NK(x))&&(x.nhom||'')!=='CHUNG');
    if(VC||WR.length){const KCH=[...new Set([...NCC.filter(x=>x.k!=='MM'&&isChungNcc(x.k)).map(x=>x.k),...C.map(x=>NK(x))])];if(!KCH.length)KCH.push('GAS');
@@ -758,11 +758,12 @@ function rBC(){
     h+=`<div class="scroll"><table class="stack bc" id="bcC"><thead><tr><th>Ngày dùng</th>${KC.length>1?KC.map(k=>`<th class="n">${esc(NN(k))}</th>`).join(''):''}<th class="n">Chi phí Căn tin</th></tr></thead><tbody>`;
     for(const d of ddc){const L=UC.filter(x=>(x.dungNgay||x.ngay)===d);h+=`<tr><td><button class="wkd" data-bcday="${d}">${wd(d)} ${dmy(d)}</button></td>${KC.length>1?KC.map(k=>cell(sum(L.filter(x=>NK(x)===k)),'CANTIN|'+k+'|'+d)).join(''):''}${cell(sum(L),'CANTIN||'+d,' style="font-weight:800"')}</tr>`}
     h+=`<tr class="tot"><td>Cả tháng</td>${KC.length>1?KC.map(k=>cell(sum(UC.filter(x=>NK(x)===k)),'CANTIN|'+k)).join(''):''}${cell(TC,'CANTIN|')}</tr></tbody></table></div>`}
-  h+='<p class="note">Chi phí tính theo <b>ngày dùng</b> (hàng giao trước tính vào ngày được dùng). Bấm vào số tiền để xem từng hóa đơn, bấm vào ngày để mở ngày đó.</p>';
+  h+='<p class="note">Chi phí tính theo <b>ngày dùng</b> (hàng giao trước tính vào ngày được dùng). Bấm vào số tiền hoặc số HĐ để mở danh sách hóa đơn, rồi bấm vào một hóa đơn để xem và sửa ngay. Ô chỉ có 1 hóa đơn thì mở thẳng hóa đơn đó. Bấm vào ngày để mở ngày đó.</p>';
   const all=BCX.all;$('#s-bc').innerHTML=h;BCX.all=all;
 }
 function bcDlg(spec){const [g,k,d,n]=spec.split('|');const L=(n?BCX.N:BCX.U).filter(x=>(g==='ALL'||(g==='BEP'?(x.nhom||'')!=='CANTIN':(x.nhom||'')===g))&&(!k||NK(x)===k)&&(!d||(x.dungNgay||x.ngay)===d));
-  WKX={g:'ALL',d:'W',k:n?'nhap':'dung',L,t:(n?'Tiền nhập':'Chi phí')+(k?' · '+NN(k):'')+' · '+(g==='ALL'?'Tất cả nhóm':g==='BEP'?'Bếp trường':g?GN(g):'Chưa chọn nhóm')+' · '+(d?wd(d)+' '+dmy(d)+'/'+d.slice(0,4):'tháng '+tLabel(BCT))};wkDraw()}
+  if(L.length===1){wkOpen(L[0],null);return}
+  WKX={spec,g:'ALL',d:'W',k:n?'nhap':'dung',L,t:(n?'Tiền nhập':'Chi phí')+(k?' · '+NN(k):'')+' · '+(g==='ALL'?'Tất cả nhóm':g==='BEP'?'Bếp trường':g?GN(g):'Chưa chọn nhóm')+' · '+(d?wd(d)+' '+dmy(d)+'/'+d.slice(0,4):'tháng '+tLabel(BCT))};wkDraw()}
 function bcTSV(){return ['bcG','bcA','bcD','bcP','bcM','bcC'].map(id=>{const tb=document.getElementById(id);if(!tb)return'';return [...tb.querySelectorAll('tr')].map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('\t')).join('\n')}).filter(Boolean).join('\n\n')}
 document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-bcc]');if(c){bcDlg(c.dataset.bcc);return}
   const b=ev.target.closest('[data-bcday]');if(b){cur=b.dataset.bcday;document.querySelector('#tabs [data-t=tq]').click();subscribe();return}
@@ -781,15 +782,15 @@ function wkList(g,d,k,nc){const days=d==='W'?WKD:[d];
     return days.some(x=>k==='dung'?u===x:k==='nhap'?n===x:k==='giao'?(n===x&&u>x):(u===x&&n<x))})
   .sort((a,b)=>(a.dungNgay||a.ngay).localeCompare(b.dungNgay||b.ngay)||a.ngay.localeCompare(b.ngay)||(a.nhom||'').localeCompare(b.nhom||'')||String(a.so).localeCompare(String(b.so)))}
 function wkDlg(g,d,k,nc){WKX={g,d,k,nc};wkDraw()}
-function wkDraw(){const {g,d,k,nc}=WKX,L=WKX.L||wkList(g,d,k,nc),T=L.reduce((a,h)=>a+amt(h),0);
+function wkDraw(){const {g,d,k,nc}=WKX,L=WKX.L||wkList(g,d,k,nc),T=L.reduce((a,h)=>a+amt(h),0);WKX.shown=L;
   const gn=g==='ALL'?'Tất cả nhóm':g==='BEP'?'Bếp trường (không gồm Căn tin)':g?GN(g):'Chưa chọn nhóm',dn=d==='W'?'cả tuần '+dmy(WKD[0])+' – '+dmy(WKD[6]):wd(d)+' '+dmy(d)+'/'+d.slice(0,4);
   let b='';
   if(wkV==='hd'){
-    b=`<div class="scroll" style="max-height:60vh"><table class="it"><thead><tr><th style="width:24px"></th><th>Số HĐ</th><th>Ngày HĐ</th><th>Dùng ngày</th><th>Nhóm</th><th class="n">Số món</th><th class="n">Thành tiền</th></tr></thead><tbody>`;
+    b=`<div class="scroll" style="max-height:60vh"><table class="it"><thead><tr><th style="width:24px"></th><th>Số HĐ</th><th>Ngày HĐ</th><th>Dùng ngày</th><th>Nhóm</th><th class="n">Số món</th><th class="n">Thành tiền</th><th></th></tr></thead><tbody>`;
     L.forEach((h,i)=>{const u=h.dungNgay||h.ngay,gt=u!==h.ngay;
-      b+=`<tr class="wkr" data-wkr="${i}" style="cursor:pointer"><td>▸</td><td>${nTag(NK(h))}<b>${esc(pad(h.so))}</b></td><td>${wd(h.ngay)} ${dmy(h.ngay)}</td><td>${wd(u)} ${dmy(u)}${gt?' <span class="tag warn">giao trước</span>':''}</td><td>${h.nhom?gTag(h.nhom):'<span class="note">chưa chọn</span>'}</td><td class="n">${(h.items||[]).length}</td><td class="n"><b>${fm(amt(h))}</b></td></tr>
-      <tr class="wkit" data-wki="${i}" hidden><td></td><td colspan="6" style="padding:0 0 10px"><table class="it" style="margin:0"><thead><tr><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th class="n">SL</th><th class="n">Đơn giá</th><th class="n">% thuế</th><th class="n">Thành tiền</th></tr></thead><tbody>${(h.items||[]).map(x=>`<tr><td>${esc(x.ma)}</td><td>${esc(x.ten)}</td><td>${esc(x.dvt)}</td><td class="n">${fq(x.sl)}</td><td class="n">${fm(x.dg)}</td><td class="n">${x.thue}</td><td class="n">${fm(x.tt)}</td></tr>`).join('')||'<tr><td colspan="7" class="note">Hóa đơn chưa nhập từng món</td></tr>'}</tbody></table></td></tr>`});
-    b+=`</tbody><tfoot><tr class="tot"><td></td><td colspan="5">Tổng ${L.length} hóa đơn</td><td class="n">${fm(T)}</td></tr></tfoot></table></div>`;
+      b+=`<tr class="wkr" data-wkr="${i}" style="cursor:pointer" title="Bấm để mở hóa đơn xem và sửa"><td class="wkx" title="Xem nhanh từng món">▸</td><td>${nTag(NK(h))}<b>${esc(pad(h.so))}</b></td><td>${wd(h.ngay)} ${dmy(h.ngay)}</td><td>${wd(u)} ${dmy(u)}${gt?' <span class="tag warn">giao trước</span>':''}</td><td>${h.nhom?gTag(h.nhom):'<span class="note">chưa chọn</span>'}</td><td class="n">${(h.items||[]).length}</td><td class="n"><b>${fm(amt(h))}</b></td><td><span class="btn sm">${isKhoa(thang(h.ngay))?'👁 Xem':'✎ Mở / sửa'}</span></td></tr>
+      <tr class="wkit" data-wki="${i}" hidden><td></td><td colspan="7" style="padding:0 0 10px"><table class="it" style="margin:0"><thead><tr><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th class="n">SL</th><th class="n">Đơn giá</th><th class="n">% thuế</th><th class="n">Thành tiền</th></tr></thead><tbody>${(h.items||[]).map(x=>`<tr><td>${esc(x.ma)}</td><td>${esc(x.ten)}</td><td>${esc(x.dvt)}</td><td class="n">${fq(x.sl)}</td><td class="n">${fm(x.dg)}</td><td class="n">${x.thue}</td><td class="n">${fm(x.tt)}</td></tr>`).join('')||'<tr><td colspan="7" class="note">Hóa đơn chưa nhập từng món</td></tr>'}</tbody></table></td></tr>`});
+    b+=`</tbody><tfoot><tr class="tot"><td></td><td colspan="5">Tổng ${L.length} hóa đơn</td><td class="n">${fm(T)}</td><td></td></tr></tfoot></table></div>`;
   }else{
     const m={};for(const h of L)for(const x of h.items||[]){const o=m[x.ma]||(m[x.ma]={ma:x.ma,ten:x.ten,dvt:x.dvt,sl:0,tt:0,n:0,gmin:Infinity,gmax:0});o.sl+=+x.sl||0;o.tt+=+x.tt||0;o.n++;o.gmin=Math.min(o.gmin,+x.dg||0);o.gmax=Math.max(o.gmax,+x.dg||0)}
     const R=Object.values(m).sort((a,b)=>b.tt-a.tt),TT=R.reduce((a,o)=>a+o.tt,0);
@@ -797,10 +798,23 @@ function wkDraw(){const {g,d,k,nc}=WKX,L=WKX.L||wkList(g,d,k,nc),T=L.reduce((a,h
   }
   $('#dlg').innerHTML=`<div class="dh"><h3>${WKX.t?esc(WKX.t):esc(WKK[k])+(nc?' · '+esc(NN(nc)):'')+' · '+esc(gn)+' · '+esc(dn)}</h3><button class="btn sm" data-a="close" aria-label="Đóng">✕</button></div>
   <div class="db"><div class="bar" style="gap:6px;margin-bottom:10px"><button class="btn sm${wkV==='hd'?' pri':''}" data-a="wkv" data-v="hd">Theo hóa đơn</button><button class="btn sm${wkV==='mh'?' pri':''}" data-a="wkv" data-v="mh">Theo mặt hàng</button><span class="sp"></span><span class="big" style="font-size:22px">${fm(T)}</span></div>${L.length?b:'<div class="empty">Không có hóa đơn.</div>'}</div>
-  <div class="df">${wkV==='hd'&&L.length?'<span class="note">Bấm vào một hóa đơn để xem từng món.</span>':''}<span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>`;
+  <div class="df">${wkV==='hd'&&L.length?'<span class="note">Bấm vào một hóa đơn để mở xem và sửa; bấm ▸ để xem nhanh từng món.</span>':''}<span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>`;
   $('#dlg').classList.add('wide');if(!$('#dlg').open)$('#dlg').showModal()}
 document.addEventListener('click',ev=>{const c=ev.target.closest('td[data-wkc]');if(c){const [g,d,k,nc]=c.dataset.wkc.split('|');wkDlg(g,d,k,nc);return}
-  const r=ev.target.closest('tr[data-wkr]');if(r){const it=document.querySelector(`tr[data-wki="${r.dataset.wkr}"]`);it.hidden=!it.hidden;r.firstElementChild.textContent=it.hidden?'▸':'▾'}});
+  const r=ev.target.closest('tr[data-wkr]');if(r){if(ev.target.closest('td.wkx')){const it=document.querySelector(`tr[data-wki="${r.dataset.wkr}"]`);it.hidden=!it.hidden;r.firstElementChild.textContent=it.hidden?'▸':'▾';return}
+    const h=WKX&&WKX.shown&&WKX.shown[+r.dataset.wkr];if(h)wkOpen(h,WKX)}});
+// mở hóa đơn từ báo cáo / danh sách: dùng đúng màn hình sửa hóa đơn của ngày đó, đóng lại thì quay về chỗ cũ
+let BCR=null;
+function wkOpen(h,from){const d=h.ngay;if(!d)return;
+  if(!BCR)BCR={cur,from,dirty:0};else BCR.from=from;
+  cur=d;const H=D(d).hoadon;let i=H.findIndex(x=>key(x.so)===key(h.so));if(i<0){const c=JSON.parse(JSON.stringify(h));H.push(c);i=H.length-1}
+  if($('#dlg').open)$('#dlg').close();openEd(i)}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(BCR&&b&&$('#dlg').contains(b)&&(b.dataset.a==='saveinv'||(b.dataset.a==='delinv'&&b.dataset.sure)))BCR.dirty=1},true);
+$('#dlg').addEventListener('close',()=>{if(!BCR||$('#dlg').open)return;const r=BCR;BCR=null;cur=r.cur;
+  const back=()=>{if($('#dlg').open)return;const w=r.from;if(!w)return;if(w.spec){bcDlg(w.spec);return}WKX={g:w.g,d:w.d,k:w.k,nc:w.nc};wkDraw()};
+  if(tab==='bc'&&r.dirty){BCD={};$('#s-bc').innerHTML='<div class="empty">Đang cập nhật báo cáo…</div>';
+    const go=()=>{if(busy){setTimeout(go,300);return}bcLoad(BCT).then(()=>{if(Array.isArray(BCD[BCT])){rBC();back()}})};$('#day').value=cur;go();return}
+  render();back()});
 function rHD(){
   const H=D(cur).hoadon;
   let h=RO()?`<div class="bar"><span class="tag">🔒 Tháng ${tLabel(thang(cur))} đã khóa – chỉ xem</span>`:`<div class="bar"><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)">📄 Chọn file PDF<input type="file" id="hdf" accept=".pdf,application/pdf" multiple hidden></label><button class="btn" data-a="paste">Dán hóa đơn từ PDF</button><button class="btn" data-a="new">+ Nhập tay hóa đơn</button><button class="btn" data-a="newncc">+ HĐ nhà cung cấp khác</button><button class="btn" data-a="newktx">+ Tiền ăn ngoài HS KTX</button><button class="btn" data-a="ktlist">🍚 DS nhận tiền KTX</button>${isAdmin()?'<button class="btn" data-a="nhdlg">⚙ Tạo / sửa nhóm</button>':''}`;h+=`<span class="sp"></span><span class="note">${H.length} hóa đơn · ${fm(H.reduce((a,x)=>a+amt(x),0))}đ</span></div>`;

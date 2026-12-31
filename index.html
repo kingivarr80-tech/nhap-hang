@@ -1014,7 +1014,7 @@ function rBG(){
   if(!bgSel)bgSel=thang(cur);const t=bgSel,L=BG[t];if(L===undefined)ensureBG(t);
   const opts=[...new Set([...bgThangs,thang(cur),t])].filter(Boolean).sort().reverse();
   let h=`<p class="lead">Nạp file báo giá MM hằng tháng (Excel). Khi nhập hóa đơn, món nào có đơn giá khác bảng giá của tháng đó sẽ được đánh dấu và báo ngay.</p>
-  <div class="bar"><select class="in" id="bgM" style="max-width:170px">${opts.map(o=>`<option value="${o}" ${o===t?'selected':''}>Tháng ${tLabel(o)}</option>`).join('')}</select><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)" ${isKhoa(t)?'hidden':''}>Nạp file báo giá<input type="file" id="bgx" accept=".xlsx" hidden></label><button class="btn" data-a="cmpopen">⇄ So sánh giá</button><span class="sp"></span><span class="note">${L&&L.length?L.length+' món':''}</span></div>`;
+  <div class="bar"><select class="in" id="bgM" style="max-width:170px">${opts.map(o=>`<option value="${o}" ${o===t?'selected':''}>Tháng ${tLabel(o)}</option>`).join('')}</select><label class="btn pri" style="display:inline-flex;align-items:center;color:var(--bg)" ${isKhoa(t)?'hidden':''}>Nạp file báo giá<input type="file" id="bgx" accept=".xlsx" hidden></label><button class="btn" data-a="cmpopen">⇄ So sánh giá</button>${L&&L.length&&!isKhoa(t)?`<button class="btn dang" data-a="bgclr" title="Xóa toàn bộ bảng giá tháng ${tLabel(t)} để nạp lại">🗑 Xóa hết bảng giá tháng ${tLabel(t)}</button>`:''}<span class="sp"></span><span class="note">${L&&L.length?L.length+' món':''}</span></div>`;
   if(!L){$('#s-bg').innerHTML=h+(BGL[t]===1?'<div class="empty">Đang tải…</div>':`<div class="empty">Chưa có bảng giá tháng ${tLabel(t)}. Bấm "Nạp file báo giá" để chọn file Excel.</div>`);return}
   h+=`<h2>Món đã nhập khác bảng giá · tháng ${tLabel(t)}</h2><div id="lgBox"></div>`;
   h+=`<h2>Bảng giá tháng ${tLabel(t)}</h2><div class="bar"><input class="in" id="bgQ" placeholder="Tìm mã, tên hàng hoặc tên gọi…" style="max-width:340px" value="${esc(bgQ)}">${isKhoa(t)?'<span class="tag">🔒 Tháng đã khóa – chỉ xem</span>':'<button class="btn sm" data-a="bgadd">+ Thêm món</button>'}<span class="sp"></span><span class="note" id="bgN"></span></div><div class="scroll"><table class="stack it"><thead><tr><th>Mã</th><th>Tên gọi</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Giá tháng trước</th><th class="n">Giá chưa VAT</th><th class="n">Thuế</th><th class="n">Giá có VAT</th><th class="n">So tháng trước</th><th></th></tr></thead><tbody id="bgBody"></tbody></table></div><p class="note">Bấm vào ô để sửa giá, thuế, tên gọi… rồi nhấn Enter hoặc bấm ra ngoài là tự lưu.</p>`;
@@ -1577,6 +1577,11 @@ document.addEventListener('click',ev=>{
   if(a==='chot')setChot(true);
   if(a==='mochot'){if(t.dataset.sure)setChot(false);else{t.dataset.sure=1;t.textContent='Bấm lần nữa để mở chốt'}}
   if(a==='lgre'){delete LG[bgSel];lgRender(bgSel)}
+  if(a==='bgclr'){const m=bgSel,L=BG[m]||[];if(!L.length)return;if(isKhoa(m)){toast('Tháng '+tLabel(m)+' đã khóa');return}
+    if(!confirm('Xóa hết '+L.length+' món trong bảng giá tháng '+tLabel(m)+'?\nĐã xóa thì không lấy lại được, muốn dùng lại phải nạp file báo giá lần nữa.'))return;
+    t.disabled=true;(async()=>{BG[m]=[];toast('Đang xóa bảng giá tháng '+tLabel(m)+'…');if(API){try{await call('putBG',{thang:m,list:[]})}catch(e){BG[m]=L;t.disabled=false;toast('Chưa xóa được bảng giá, thử lại sau');rBG();return}}else await persistBG(m);BG[m]=undefined;BGL[m]=2;delete LG[m];bgThangs=bgThangs.filter(x=>x!==m);
+      if(!API){try{localStorage.removeItem('nhaphang-bg-'+m);localStorage.setItem('nhaphang-bgl',JSON.stringify(bgThangs))}catch(e){}}
+      toast('Đã xóa hết bảng giá tháng '+tLabel(m)+' ('+L.length+' món)');render()})();return}
   if(a==='bgadd'){const L=BG[bgSel];if(!L)return;L.unshift({ma:'',ten:'',dvt:'',dg:0,thue:5,dienGiai:'',dgTruoc:null,_new:1});bgRows();const f=$('#bgBody input[data-bk=ma]');f&&f.focus()}
   if(a==='tknew')tkDlg(null);
   if(a==='tksave'){const u={user:$('#tUser').value.trim(),ten:$('#tTen').value.trim(),vaiTro:$('#tRole').value,pass:$('#tPass').value,hoatDong:$('#tAct').checked};

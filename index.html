@@ -1054,11 +1054,11 @@ function cmpRender(){const {R,a,b}=CMP;if(!$('#cmpBody'))return;
     <div class="card" style="--gc:var(--c1);padding:12px"><div class="note">Món mới ở ${LB}</div><div style="font-size:26px;font-weight:800">${n('new')}</div></div>
     ${a===PREV?'':`<div class="card" style="--gc:var(--warn);padding:12px"><div class="note">Không còn ở ${LB}</div><div style="font-size:26px;font-weight:800">${n('gone')}</div></div>`}</div>
   <div class="bar" style="flex-wrap:wrap;gap:6px">${chip('chg','Có đổi giá','')}${chip('up','Tăng','up')}${chip('down','Giảm','down')}${chip('eq','Không đổi','')}${chip('new','Món mới','')}${a===PREV?'':chip('gone','Không còn','')}${chip('all','Tất cả','')}<input class="in" id="cmpQ" placeholder="Tìm mã, tên…" style="max-width:220px;margin-left:auto" value="${esc(CMP.q)}"></div>
-  <div class="scroll" style="max-height:52vh"><table class="it" id="cmpT"><thead><tr><th>Mã</th><th>Tên hàng</th><th>Tên gọi</th><th>ĐVT</th><th class="n">Giá ${esc(LA)}</th><th class="n">Giá ${esc(LB)}</th><th class="n">Chênh</th><th class="n">%</th></tr></thead><tbody id="cmpRows"></tbody></table></div>`;
+  <div class="scroll" style="max-height:52vh"><table class="it" id="cmpT"><thead><tr><th>Mã</th><th>Tên hàng</th><th>Tên gọi</th><th>ĐVT</th>${[['a','Giá '+LA],['b','Giá '+LB],['d','Chênh'],['p','%']].map(([k,n])=>`<th class="n"><button class="btn sm cmps${CMP.so&&CMP.so.k===k?' pri':''}" data-a="cmps" data-k="${k}" title="Bấm để sắp xếp: cao → thấp, bấm lần nữa: thấp → cao">${esc(n)} <span class="cmpa">${CMP.so&&CMP.so.k===k?(CMP.so.d<0?'↓':'↑'):'⇅'}</span></button></th>`).join('')}</tr></thead><tbody id="cmpRows"></tbody></table></div>`;
   $('#cmpBody').innerHTML=h;$('#cmpQ').oninput=e=>{CMP.q=e.target.value;cmpRows()};cmpRows()}
 function cmpRows(){const q=CMP.q.trim().toUpperCase(),f=CMP.f,ord={up:0,down:1,new:2,gone:3,eq:4};
   const L=CMP.R.filter(r=>(f==='all'||(f==='chg'?(r.s==='up'||r.s==='down'):r.s===f))&&(!q||r.ma.includes(q)||String(r.ten).toUpperCase().includes(q)||String(r.dgi).toUpperCase().includes(q)))
-    .sort((x,y)=>ord[x.s]-ord[y.s]||Math.abs(y.p)-Math.abs(x.p)||String(x.ten).localeCompare(String(y.ten)));
+    .sort(CMP.so?((x,y)=>{const k=CMP.so.k,va=x[k],vb=y[k],na=va==null||((k==='d'||k==='p')&&!(x.s==='up'||x.s==='down')),nb=vb==null||((k==='d'||k==='p')&&!(y.s==='up'||y.s==='down'));if(na!==nb)return na?1:-1;return (na?0:(va-vb)*CMP.so.d)||String(x.ten).localeCompare(String(y.ten))}):(x,y)=>ord[x.s]-ord[y.s]||Math.abs(y.p)-Math.abs(x.p)||String(x.ten).localeCompare(String(y.ten)));
   $('#cmpRows').innerHTML=L.map(r=>`<tr><td>${esc(r.ma)}</td><td>${esc(r.ten)}</td><td class="note">${esc(r.dgi)}</td><td>${esc(r.dvt)}</td><td class="n">${r.a==null?'<span class="note">–</span>':fm(r.a)}</td><td class="n"><b>${r.b==null?'<span class="note">–</span>':fm(r.b)}</b></td><td class="n ${r.s==='up'?'up':r.s==='down'?'down':''}">${r.s==='up'||r.s==='down'?(r.d>0?'+':'')+fm(r.d):r.s==='new'?'<span class="tag">mới</span>':r.s==='gone'?'<span class="tag warn">không còn</span>':''}</td><td class="n ${r.s==='up'?'up':r.s==='down'?'down':''}">${r.s==='up'||r.s==='down'?(r.p>0?'+':'')+r.p.toFixed(1)+'%':''}</td></tr>`).join('')||'<tr><td colspan="8" class="note" style="text-align:center;padding:18px">Không có món nào.</td></tr>'}
 function bgCalc(x){const d=x.dgTruoc!=null?x.dg-x.dgTruoc:0;return{vat:fm(x.dg*(1+(+x.thue||0)/100)),cl:d?(d>0?'+':'')+fm(d):'',cls:'n '+(d>0?'up':d<0?'down':'')}}
 function bgRows(){const L=BG[bgSel]||[],q=bgQ.trim().toUpperCase();const F=L.map((x,i)=>({x,i})).filter(({x})=>x._new||!q||x.ma.includes(q)||String(x.ten).toUpperCase().includes(q)||String(x.dienGiai).toUpperCase().includes(q));
@@ -1537,7 +1537,9 @@ document.addEventListener('click',ev=>{
   if(a==='dnok'){dnOk(t);return}
   if(a==='cmpopen'){cmpDlg();return}
   if(a==='cmpf'){CMP.f=t.dataset.f;cmpRender();return}
-  if(a==='cmpcopy'){const T=$('#cmpT');if(!T)return;const s=[...T.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()).join('\t')).join('\n');navigator.clipboard.writeText(s).then(()=>toast('Đã sao chép, dán vào Excel được'),()=>toast('Trình duyệt chặn sao chép'));return}
+  if(a==='cmps'){const k=t.dataset.k;CMP.so=CMP.so&&CMP.so.k===k?(CMP.so.d<0?{k,d:1}:null):{k,d:-1};
+    document.querySelectorAll('#cmpT [data-a=cmps]').forEach(b=>{const on=CMP.so&&CMP.so.k===b.dataset.k;b.classList.toggle('pri',!!on);b.querySelector('.cmpa').textContent=on?(CMP.so.d<0?'↓':'↑'):'⇅'});cmpRows();return}
+  if(a==='cmpcopy'){const T=$('#cmpT');if(!T)return;const s=[...T.rows].map(r=>[...r.cells].map(c=>c.textContent.replace(/\s*[⇅↑↓]\s*$/,'').trim()).join('\t')).join('\n');navigator.clipboard.writeText(s).then(()=>toast('Đã sao chép, dán vào Excel được'),()=>toast('Trình duyệt chặn sao chép'));return}
   if(a==='wkv'){wkV=t.dataset.v;wkDraw();return}
   if(a==='wkprev'||a==='wknext'){cur=addD(cur,a==='wkprev'?-7:7);subscribe();return}
   if(a==='dmup'){$('#dmf').click();return}
